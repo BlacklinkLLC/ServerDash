@@ -39,6 +39,8 @@
 		<button class="refresh" title="Refresh" disabled={loading} onclick={() => load(true)} class:spin={loading}>↻</button>
 	</header>
 
+	<!-- Anything a plugin manages to break while drawing stays in here. -->
+	<svelte:boundary>
 	{#if problem}
 		<p class="err">{problem}</p>
 	{:else if !res}
@@ -76,6 +78,8 @@
 		<pre>{res.text || '(no output)'}</pre>
 	{/if}
 
+	{#snippet failed()}<p class="err">This widget's output can't be shown.</p>{/snippet}
+	</svelte:boundary>
 	{#if res?.updatedAt}<footer>Updated {new Date(res.updatedAt).toLocaleTimeString()}</footer>{/if}
 </div>
 

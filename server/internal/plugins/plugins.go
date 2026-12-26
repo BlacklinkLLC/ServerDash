@@ -19,6 +19,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"serverdash/internal/store"
@@ -86,6 +87,9 @@ type Manifest struct {
 	Settings    []Setting `json:"settings,omitempty"`
 	Widgets     []Widget  `json:"widgets,omitempty"`
 	Actions     []Action  `json:"actions,omitempty"`
+	// Permissions says what the plugin needs (see permissions.go). An empty
+	// list means nothing special; leaving it out means it wasn't stated.
+	Permissions *[]string `json:"permissions,omitempty"`
 }
 
 // State is what an admin has chosen for a plugin; stored in the settings table.
@@ -93,6 +97,8 @@ type State struct {
 	Enabled   bool              `json:"enabled"`
 	Dashboard bool              `json:"dashboard"`
 	Settings  map[string]string `json:"settings"`
+	// Approved is what an admin agreed to, nil if nobody was ever asked.
+	Approved []string `json:"approved"`
 }
 
 type Plugin struct {
@@ -199,6 +205,11 @@ func (mf *Manifest) validate() error {
 	if strings.TrimSpace(mf.Name) == "" {
 		return errors.New("name is required")
 	}
+	if mf.Permissions != nil {
+		if err := validatePermissions(*mf.Permissions); err != nil {
+			return err
+		}
+	}
 	seen := map[string]bool{}
 	for i := range mf.Settings {
 		s := &mf.Settings[i]
@@ -277,10 +288,15 @@ func (m *Manager) State(ctx context.Context, id string) State {
 	return st
 }
 
-func (m *Manager) SetState(ctx context.Context, id string, st State) error {
+// SetState saves an admin's choices. approve lists the permissions they were
+// shown and agreed to, or is nil when they only changed something else.
+func (m *Manager) SetState(ctx context.Context, id string, st State, approve []string) error {
 	p, ok := m.Get(id)
 	if !ok {
 		return fmt.Errorf("no plugin %q", id)
+	}
+	if err := m.approve(ctx, p, &st, approve); err != nil {
+		return err
 	}
 	clean := map[string]string{}
 	for _, s := range p.Settings {
@@ -304,8 +320,7 @@ func (m *Manager) SetState(ctx context.Context, id string, st State) error {
 }
 
 func (m *Manager) env(p *Plugin, st State) []string {
-	env := append(os.Environ(), m.Env...)
-	env = append(env, "PLUGIN_DIR="+p.Dir, "PLUGIN_ID="+p.ID)
+	env := append(m.baseEnv(p, st), "PLUGIN_DIR="+p.Dir, "PLUGIN_ID="+p.ID)
 	if m.UserDir != "" {
 		data := filepath.Join(filepath.Dir(m.UserDir), "plugin-data", p.ID)
 		_ = os.MkdirAll(data, 0o755)
@@ -321,6 +336,8 @@ func (m *Manager) env(p *Plugin, st State) []string {
 	return env
 }
 
+// run executes one command. The plugin is a separate process, so nothing it
+// does can crash ServerDash; the limits here keep it from tying it up.
 func (m *Manager) run(ctx context.Context, p *Plugin, st State, command string, timeout time.Duration) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
@@ -330,7 +347,17 @@ func (m *Manager) run(ctx context.Context, p *Plugin, st State, command string, 
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &limited{w: &stdout, n: maxOutput}
 	cmd.Stderr = &limited{w: &stderr, n: 16 << 10}
+	// In its own process group, so a timeout also ends whatever the script
+	// started. Killing only the shell would leave the rest running.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+	// A background process that kept the output open would otherwise hold up
+	// this call for as long as it lives.
+	cmd.WaitDelay = 2 * time.Second
 	err := cmd.Run()
+	if errors.Is(err, exec.ErrWaitDelay) {
+		err = nil // the command itself succeeded
+	}
 	if ctx.Err() == context.DeadlineExceeded {
 		return stdout.String(), fmt.Errorf("timed out after %s", timeout)
 	}
@@ -355,8 +382,8 @@ func (m *Manager) Widget(ctx context.Context, id, widgetID string, force bool) (
 		return nil, fmt.Errorf("no plugin %q", id)
 	}
 	st := m.State(ctx, id)
-	if !st.Enabled {
-		return nil, fmt.Errorf("plugin %s is disabled", p.Name)
+	if err := p.runnable(st); err != nil {
+		return nil, err
 	}
 	var w *Widget
 	for i := range p.Widgets {
@@ -385,8 +412,8 @@ func (m *Manager) Widget(ctx context.Context, id, widgetID string, force bool) (
 		res.Text = out
 	default:
 		trimmed := bytes.TrimSpace([]byte(out))
-		if !json.Valid(trimmed) {
-			res.Error = "the widget command didn't print valid JSON: " + lastLines(out, 3)
+		if err := checkShape(w.Format, trimmed); err != nil {
+			res.Error = err.Error() + ": " + lastLines(clip(out, 500), 3)
 		} else {
 			res.Data = trimmed
 		}
@@ -403,8 +430,8 @@ func (m *Manager) RunAction(ctx context.Context, id, actionID string, role store
 		return "", fmt.Errorf("no plugin %q", id)
 	}
 	st := m.State(ctx, id)
-	if !st.Enabled {
-		return "", fmt.Errorf("plugin %s is disabled", p.Name)
+	if err := p.runnable(st); err != nil {
+		return "", err
 	}
 	for _, a := range p.Actions {
 		if a.ID != actionID {
@@ -421,6 +448,37 @@ func (m *Manager) RunAction(ctx context.Context, id, actionID string, role store
 		return out, err
 	}
 	return "", fmt.Errorf("no action %q in %s", actionID, p.Name)
+}
+
+// checkShape makes sure the browser can draw a widget's output, so that one
+// plugin's mistake is an error in its own panel.
+func checkShape(format string, raw []byte) error {
+	if !json.Valid(raw) {
+		return errors.New("the widget command didn't print valid JSON")
+	}
+	var v struct {
+		Items   []map[string]any `json:"items"`
+		Columns []any            `json:"columns"`
+		Rows    [][]any          `json:"rows"`
+		Status  []any            `json:"status"`
+	}
+	err := json.Unmarshal(raw, &v)
+	for _, i := range v.Items {
+		if i == nil {
+			err = errors.New("empty item")
+		}
+	}
+	if err != nil {
+		return fmt.Errorf("the widget command's JSON doesn't fit the %q format", format)
+	}
+	return nil
+}
+
+func clip(s string, n int) string {
+	if len(s) > n {
+		return strings.ToValidUTF8(s[:n], "") + "…"
+	}
+	return s
 }
 
 type limited struct {

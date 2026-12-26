@@ -3,6 +3,7 @@ package api
 import (
 	"errors"
 	"net/http"
+	"strings"
 
 	"serverdash/internal/auth"
 	"serverdash/internal/plugins"
@@ -14,6 +15,10 @@ type pluginDTO struct {
 	Enabled   bool              `json:"enabled"`
 	Dashboard bool              `json:"dashboard"`
 	Values    map[string]string `json:"values,omitempty"` // admins only
+	// Needs and Approval (approved, needed or review) are for admins only.
+	// An empty Needs is an answer too, so it's always sent.
+	Needs    []plugins.Permission `json:"needs"`
+	Approval string               `json:"approval,omitempty"`
 }
 
 // handleListPlugins: admins see every plugin with its settings; everyone
@@ -30,6 +35,7 @@ func (s *Server) handleListPlugins(w http.ResponseWriter, r *http.Request) {
 		dto := pluginDTO{Plugin: p, Enabled: st.Enabled, Dashboard: st.Dashboard}
 		if admin {
 			dto.Values = st.Settings
+			dto.Needs, dto.Approval = p.Needs(), p.Approval(st)
 		} else {
 			cp := *p
 			cp.Settings = nil
@@ -56,13 +62,26 @@ func (s *Server) handleListPlugins(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleUpdatePlugin(w http.ResponseWriter, r *http.Request) {
-	var req plugins.State
+	var req struct {
+		Enabled   bool              `json:"enabled"`
+		Dashboard bool              `json:"dashboard"`
+		Settings  map[string]string `json:"settings"`
+		Approve   []string          `json:"approve"`
+	}
 	if err := decodeJSON(r, &req); err != nil {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
-	if err := s.plugins.SetState(r.Context(), r.PathValue("id"), req); err != nil {
-		writeError(w, http.StatusBadRequest, err)
+	if len(req.Approve) > 0 {
+		auditOf(r).Detail += ", approved: " + strings.Join(req.Approve, " ")
+	}
+	st := plugins.State{Enabled: req.Enabled, Dashboard: req.Dashboard, Settings: req.Settings}
+	if err := s.plugins.SetState(r.Context(), r.PathValue("id"), st, req.Approve); err != nil {
+		status := http.StatusBadRequest
+		if errors.Is(err, plugins.ErrNeedsApproval) {
+			status = http.StatusConflict
+		}
+		writeError(w, status, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

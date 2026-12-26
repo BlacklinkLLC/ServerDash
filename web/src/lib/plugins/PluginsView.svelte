@@ -40,6 +40,24 @@
 		}
 	}
 
+	let reviewing = $state(null); // id of the plugin whose permissions are open
+
+	function toggle(e, p) {
+		if (!p.enabled && p.approval !== 'approved') {
+			e.currentTarget.checked = false; // stays off until approved
+			reviewing = p.id;
+			return;
+		}
+		setState(p, { enabled: !p.enabled });
+	}
+
+	async function approve(p) {
+		await setState(p, { enabled: true, approve: (p.needs ?? []).map((n) => n.id) });
+		reviewing = null;
+	}
+
+	let toReview = $derived(isAdmin ? list.filter((p) => p.enabled && p.approval !== 'approved') : []);
+
 	async function reload() {
 		const r = await api.reloadPlugins();
 		reloadMsg = r.errors.length ? `Found ${r.count} plugins. Skipped: ${r.errors.join('; ')}` : `Found ${r.count} plugins.`;
@@ -63,6 +81,12 @@
 
 	{#if error}<p class="err">{error}</p>{/if}
 
+	{#if toReview.length && tab === 'overview'}
+		<p class="warn">
+			{toReview.length} plugin{toReview.length === 1 ? ' needs' : 's need'} your review.
+			<button class="btn subtle" onclick={() => (tab = 'manage')}>Review</button>
+		</p>
+	{/if}
 	{#if tab === 'overview'}
 		{#if loaded && enabled.length === 0}
 			<div class="empty panel">
@@ -102,10 +126,32 @@
 							<span class="muted">{p.description}</span>
 						</div>
 						<label class="toggle" title={p.enabled ? 'On' : 'Off'}>
-							<input type="checkbox" checked={p.enabled} onchange={() => setState(p, { enabled: !p.enabled })} />
+							<input type="checkbox" checked={p.enabled} onchange={(e) => toggle(e, p)} />
 							<span></span>
 						</label>
 					</div>
+					{#if reviewing === p.id || (p.enabled && p.approval !== 'approved')}
+						<div class="review">
+							<b>
+								{#if !p.enabled}Allow {p.name} to:
+								{:else if p.approval === 'review'}Turned on before plugins listed what they need. Still running; please review:
+								{:else}Paused. This update asks for more than you approved:{/if}
+							</b>
+							<ul>
+								{#each p.needs ?? [] as n (n.id)}<li>{n.label}</li>{:else}<li>Run its own scripts, with no special access</li>{/each}
+							</ul>
+							<div class="review-actions">
+								<button class="btn primary" onclick={() => approve(p)}>{p.enabled ? 'Approve' : 'Approve and turn on'}</button>
+								{#if p.enabled}
+									<button class="btn subtle" onclick={() => setState(p, { enabled: false })}>Turn off</button>
+								{:else}
+									<button class="btn subtle" onclick={() => (reviewing = null)}>Cancel</button>
+								{/if}
+							</div>
+						</div>
+					{:else if p.enabled && p.needs?.length}
+						<p class="muted small">Approved: {p.needs.map((n) => n.id).join(', ')}</p>
+					{/if}
 					{#if p.missing?.length}
 						<p class="warn">Needs {p.missing.join(', ')}, which isn't installed on this server.</p>
 					{/if}
@@ -133,7 +179,7 @@
 			{/each}
 		</div>
 		<p class="muted small note">
-			Plugins run their commands with ServerDash's own permissions, so only turn on plugins you trust. Only admins can turn plugins on or change their settings, and each action says whether operators may run it.
+			Permissions show what a plugin says it needs, and ServerDash doesn't hand it more than that. They aren't a sandbox: a plugin's scripts run as the same user as ServerDash, so only turn on plugins you trust. Only admins can turn plugins on or change their settings, and each action says whether operators may run it.
 		</p>
 	{/if}
 </section>
@@ -253,6 +299,23 @@
 		margin: 0;
 		font-size: 12px;
 		color: var(--warning);
+	}
+	.review {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding: 10px 12px;
+		border-radius: 10px;
+		background: var(--warning-soft);
+		font-size: 12px;
+	}
+	.review ul {
+		margin: 0;
+		padding-left: 18px;
+	}
+	.review-actions {
+		display: flex;
+		gap: 8px;
 	}
 	.details {
 		display: flex;

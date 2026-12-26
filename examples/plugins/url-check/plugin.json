@@ -1,0 +1,20 @@
+{
+  "id": "url-check",
+  "name": "URL check",
+  "version": "1.0.0",
+  "description": "Checks whether a web address answers, and remembers the last results.",
+  "icon": "Globe",
+  "permissions": ["network"],
+  "requires": ["curl"],
+  "settings": [
+    { "key": "url", "label": "Address to check", "type": "text", "default": "https://example.com" },
+    { "key": "slow_ms", "label": "Slow after (ms)", "type": "number", "default": "1000", "help": "Slower answers are shown as a warning." }
+  ],
+  "widgets": [
+    { "id": "now", "title": "URL check", "format": "stats", "command": "sh ./check.sh", "interval": 60 },
+    { "id": "history", "title": "Recent checks", "format": "table", "command": "sh ./history.sh", "interval": 60 }
+  ],
+  "actions": [
+    { "id": "clear", "label": "Clear history", "command": "sh ./clear.sh", "confirm": "Forget all earlier checks?", "role": "operator" }
+  ]
+}
