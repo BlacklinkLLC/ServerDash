@@ -20,7 +20,8 @@ const (
 	RoleViewer   Role = "viewer"
 )
 
-func (r Role) Valid() bool {
+// Original reports whether r is one of the three roles every version knows.
+func (r Role) Original() bool {
 	return r == RoleAdmin || r == RoleOperator || r == RoleViewer
 }
 
@@ -29,7 +30,12 @@ type User struct {
 	Username  string
 	Role      Role
 	CreatedAt time.Time
+
+	RoleName    string
+	Permissions PermissionSet // looked up on every request, so changes apply at once
 }
+
+func (u User) Can(p Permission) bool { return u.Permissions.Has(p) }
 
 var ErrNotFound = errors.New("not found")
 var ErrConflict = errors.New("already exists")
@@ -48,21 +54,22 @@ func (s *Store) CreateUser(ctx context.Context, username, password string, role 
 		return User{}, fmt.Errorf("hash password: %w", err)
 	}
 
+	base, custom := role.columns()
 	res, err := s.DB.ExecContext(ctx,
-		`INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)`,
-		username, string(hash), string(role))
+		`INSERT INTO users (username, password_hash, role, custom_role) VALUES (?, ?, ?, ?)`,
+		username, string(hash), base, custom)
 	if err != nil {
 		return User{}, ErrConflict
 	}
 	id, _ := res.LastInsertId()
-	return User{ID: id, Username: username, Role: role, CreatedAt: time.Now()}, nil
+	return s.withPermissions(ctx, User{ID: id, Username: username, Role: role, CreatedAt: time.Now()})
 }
 
 func (s *Store) VerifyPassword(ctx context.Context, username, password string) (User, error) {
 	var u User
 	var hash string
 	err := s.DB.QueryRowContext(ctx,
-		`SELECT id, username, password_hash, role, created_at FROM users WHERE username = ?`, username,
+		`SELECT u.id, u.username, u.password_hash, `+effectiveRole+`, u.created_at FROM users u WHERE u.username = ?`, username,
 	).Scan(&u.ID, &u.Username, &hash, &u.Role, &u.CreatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		// Still run bcrypt so login timing doesn't reveal whether the
@@ -76,11 +83,27 @@ func (s *Store) VerifyPassword(ctx context.Context, username, password string) (
 	if err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)); err != nil {
 		return User{}, ErrNotFound
 	}
-	return u, nil
+	return s.withPermissions(ctx, u)
+}
+
+// UserByID returns one user, or ErrNotFound.
+func (s *Store) UserByID(ctx context.Context, id int64) (User, error) {
+	return s.scanUser(ctx, s.DB.QueryRowContext(ctx, `SELECT u.id, u.username, `+effectiveRole+`, u.created_at FROM users u WHERE u.id = ?`, id))
+}
+
+func (s *Store) scanUser(ctx context.Context, row *sql.Row) (User, error) {
+	var u User
+	err := row.Scan(&u.ID, &u.Username, &u.Role, &u.CreatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return User{}, ErrNotFound
+	} else if err != nil {
+		return User{}, err
+	}
+	return s.withPermissions(ctx, u)
 }
 
 func (s *Store) ListUsers(ctx context.Context) ([]User, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT id, username, role, created_at FROM users ORDER BY id`)
+	rows, err := s.DB.QueryContext(ctx, `SELECT u.id, u.username, `+effectiveRole+`, u.created_at FROM users u ORDER BY u.id`)
 	if err != nil {
 		return nil, err
 	}
@@ -94,15 +117,42 @@ func (s *Store) ListUsers(ctx context.Context) ([]User, error) {
 		}
 		users = append(users, u)
 	}
-	return users, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close() // the pool has one connection, and the lookups need it
+	for i := range users {
+		if users[i], err = s.withPermissions(ctx, users[i]); err != nil {
+			return nil, err
+		}
+	}
+	return users, nil
+}
+
+// noOtherAdmin is true when the user is the only admin left.
+const noOtherAdmin = `(SELECT role FROM users WHERE id = ?1) = 'admin' AND (SELECT COUNT(*) FROM users WHERE role = 'admin') = 1`
+
+func (s *Store) isLastAdmin(ctx context.Context, id int64) bool {
+	var last bool
+	_ = s.DB.QueryRowContext(ctx, `SELECT `+noOtherAdmin, id).Scan(&last)
+	return last
 }
 
 func (s *Store) SetUserRole(ctx context.Context, id int64, role Role) error {
-	res, err := s.DB.ExecContext(ctx, `UPDATE users SET role = ? WHERE id = ?`, string(role), id)
+	base, custom := role.columns()
+	// Checked in the same statement, so that two admins demoting each other
+	// at once can't leave none.
+	res, err := s.DB.ExecContext(ctx, `UPDATE users SET role = ?2, custom_role = ?3 WHERE id = ?1 AND (?2 = 'admin' OR NOT (`+noOtherAdmin+`))`, id, base, custom)
 	if err != nil {
 		return err
 	}
-	return checkRowsAffected(res)
+	if err := checkRowsAffected(res); err != nil {
+		if s.isLastAdmin(ctx, id) {
+			return ErrLastAdmin
+		}
+		return err
+	}
+	return nil
 }
 
 func (s *Store) SetUserPassword(ctx context.Context, id int64, password string) error {
@@ -118,11 +168,17 @@ func (s *Store) SetUserPassword(ctx context.Context, id int64, password string) 
 }
 
 func (s *Store) DeleteUser(ctx context.Context, id int64) error {
-	res, err := s.DB.ExecContext(ctx, `DELETE FROM users WHERE id = ?`, id)
+	res, err := s.DB.ExecContext(ctx, `DELETE FROM users WHERE id = ?1 AND NOT (`+noOtherAdmin+`)`, id)
 	if err != nil {
 		return err
 	}
-	return checkRowsAffected(res)
+	if err := checkRowsAffected(res); err != nil {
+		if s.isLastAdmin(ctx, id) {
+			return ErrLastAdmin
+		}
+		return err
+	}
+	return nil
 }
 
 func checkRowsAffected(res sql.Result) error {
@@ -173,16 +229,11 @@ func (s *Store) CreateSession(ctx context.Context, userID int64) (Session, error
 // or unknown token as "not found" rather than a distinct error, since
 // callers only care whether the caller is authenticated.
 func (s *Store) UserBySession(ctx context.Context, token string) (User, error) {
-	var u User
-	err := s.DB.QueryRowContext(ctx, `
-		SELECT u.id, u.username, u.role, u.created_at
+	return s.scanUser(ctx, s.DB.QueryRowContext(ctx, `
+		SELECT u.id, u.username, `+effectiveRole+`, u.created_at
 		FROM sessions s JOIN users u ON u.id = s.user_id
 		WHERE s.token = ? AND s.expires_at > CURRENT_TIMESTAMP
-	`, token).Scan(&u.ID, &u.Username, &u.Role, &u.CreatedAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return User{}, ErrNotFound
-	}
-	return u, err
+	`, token))
 }
 
 func (s *Store) DeleteSession(ctx context.Context, token string) error {

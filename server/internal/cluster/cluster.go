@@ -46,6 +46,9 @@ const (
 	// RoleHeader tells a node which role the primary's signed-in user has,
 	// so proxied requests keep the same permissions.
 	RoleHeader = "X-ServerDash-Cluster-Role"
+	// PermissionsHeader lists what that user may do, separated by commas.
+	// Nodes from before custom roles don't know it and go by RoleHeader.
+	PermissionsHeader = "X-ServerDash-Cluster-Permissions"
 	// UserHeader names that user, for logs on the node.
 	UserHeader = "X-ServerDash-Cluster-User"
 )
@@ -132,6 +135,7 @@ type Heartbeat struct {
 type Bundle struct {
 	Users    []store.ReplicatedUser `json:"users"`
 	Settings map[string]string      `json:"settings"`
+	Roles    []store.RoleInfo       `json:"roles,omitempty"`
 }
 
 func (b Bundle) Hash() string {
@@ -166,7 +170,11 @@ func BuildBundle(ctx context.Context, st *store.Store) (Bundle, error) {
 	if err != nil {
 		return Bundle{}, err
 	}
-	b := Bundle{Users: users, Settings: map[string]string{}}
+	roles, err := st.ExportRoles(ctx)
+	if err != nil {
+		return Bundle{}, err
+	}
+	b := Bundle{Users: users, Settings: map[string]string{}, Roles: roles}
 	for _, k := range ReplicatedSettings {
 		if v, ok, _ := st.GetSetting(ctx, k); ok {
 			b.Settings[k] = v
@@ -339,7 +347,7 @@ func (a *Agent) beat(ctx context.Context, m Membership) {
 }
 
 func (a *Agent) apply(ctx context.Context, b Bundle, hash string) error {
-	if err := a.store.ReplaceUsers(ctx, b.Users); err != nil {
+	if err := a.store.ReplaceUsers(ctx, b.Users, b.Roles); err != nil {
 		return err
 	}
 	for _, k := range ReplicatedSettings {

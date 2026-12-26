@@ -97,170 +97,174 @@ var publicPaths = map[string]bool{
 }
 
 func (s *Server) Routes() http.Handler {
-	mux := &auditedMux{ServeMux: http.NewServeMux(), s: s}
+	mux := &auditedMux{ServeMux: http.NewServeMux(), s: s, access: map[string]access{}}
 	s.routes = mux
 
-	mux.HandleFunc("GET /api/health", s.handleHealth)
+	mux.HandleFunc("GET /api/health", public, s.handleHealth)
 
 	// --- Auth / setup ---
-	mux.HandleFunc("GET /api/setup/status", s.handleSetupStatus)
-	mux.HandleFunc("POST /api/setup", s.handleSetup)
-	mux.HandleFunc("POST /api/auth/login", s.handleLogin)
-	mux.HandleFunc("POST /api/auth/logout", s.handleLogout)
-	mux.HandleFunc("GET /api/auth/me", s.handleMe)
-	mux.HandleFunc("GET /api/auth/providers", s.handleAuthProviders)
-	mux.HandleFunc("GET /api/auth/oidc/login", s.handleOIDCLogin)
-	mux.HandleFunc("GET "+sso.CallbackPath, s.handleOIDCCallback)
+	mux.HandleFunc("GET /api/setup/status", public, s.handleSetupStatus)
+	mux.HandleFunc("POST /api/setup", public, s.handleSetup)
+	mux.HandleFunc("POST /api/auth/login", public, s.handleLogin)
+	mux.HandleFunc("POST /api/auth/logout", anyUser, s.handleLogout)
+	mux.HandleFunc("GET /api/auth/me", anyUser, s.handleMe)
+	mux.HandleFunc("GET /api/auth/providers", public, s.handleAuthProviders)
+	mux.HandleFunc("GET /api/auth/oidc/login", public, s.handleOIDCLogin)
+	mux.HandleFunc("GET "+sso.CallbackPath, public, s.handleOIDCCallback)
 
-	// --- Users (admin) ---
-	mux.HandleFunc("GET /api/identities", auth.RequireRole(s.handleListIdentities, store.RoleAdmin))
-	mux.HandleFunc("POST /api/identities/{id}/approve", auth.RequireRole(s.handleApproveIdentity, store.RoleAdmin))
-	mux.HandleFunc("DELETE /api/identities/{id}", auth.RequireRole(s.handleDeleteIdentity, store.RoleAdmin))
-	mux.HandleFunc("GET /api/users", auth.RequireRole(s.handleListUsers, store.RoleAdmin))
-	mux.HandleFunc("POST /api/users", auth.RequireRole(s.handleCreateUser, store.RoleAdmin))
-	mux.HandleFunc("PUT /api/users/{id}/role", auth.RequireRole(s.handleSetUserRole, store.RoleAdmin))
-	mux.HandleFunc("PUT /api/users/{id}/password", auth.RequireRole(s.handleSetUserPassword, store.RoleAdmin))
-	mux.HandleFunc("DELETE /api/users/{id}", auth.RequireRole(s.handleDeleteUser, store.RoleAdmin))
+	// --- Users ---
+	mux.HandleFunc("GET /api/identities", store.PermUsersManage, s.handleListIdentities)
+	mux.HandleFunc("POST /api/identities/{id}/approve", store.PermUsersManage, s.handleApproveIdentity)
+	mux.HandleFunc("DELETE /api/identities/{id}", store.PermUsersManage, s.handleDeleteIdentity)
+	mux.HandleFunc("GET /api/roles", store.PermUsersManage, s.handleListRoles)
+	mux.HandleFunc("POST /api/roles", store.PermUsersManage, s.handleCreateRole)
+	mux.HandleFunc("PUT /api/roles/{id}", store.PermUsersManage, s.handleUpdateRole)
+	mux.HandleFunc("DELETE /api/roles/{id}", store.PermUsersManage, s.handleDeleteRole)
+	mux.HandleFunc("GET /api/users", store.PermUsersManage, s.handleListUsers)
+	mux.HandleFunc("POST /api/users", store.PermUsersManage, s.handleCreateUser)
+	mux.HandleFunc("PUT /api/users/{id}/role", store.PermUsersManage, s.handleSetUserRole)
+	mux.HandleFunc("PUT /api/users/{id}/password", store.PermUsersManage, s.handleSetUserPassword)
+	mux.HandleFunc("DELETE /api/users/{id}", store.PermUsersManage, s.handleDeleteUser)
 
 	// --- System / runtime ---
-	mux.HandleFunc("GET /api/system", s.handleSystem)
-	mux.HandleFunc("GET /api/runtime", s.handleRuntimeInfo)
-	mux.HandleFunc("GET /api/system/history", s.handleSystemHistory)
-	mux.HandleFunc("GET /api/host", s.handleHostInfo)
+	mux.HandleFunc("GET /api/system", anyUser, s.handleSystem)
+	mux.HandleFunc("GET /api/runtime", anyUser, s.handleRuntimeInfo)
+	mux.HandleFunc("GET /api/system/history", anyUser, s.handleSystemHistory)
+	mux.HandleFunc("GET /api/host", anyUser, s.handleHostInfo)
 	// Browsing the whole filesystem and opening a host shell are as powerful
 	// as Scripts, so both stay admin-only.
-	mux.HandleFunc("GET /api/files", auth.RequireRole(s.handleFileList, store.RoleAdmin))
-	mux.HandleFunc("GET /api/files/content", auth.RequireRole(s.handleFileContent, store.RoleAdmin))
-	mux.HandleFunc("GET /api/host/terminal", auth.RequireRole(s.handleHostTerminal, store.RoleAdmin))
-	mux.HandleFunc("/api/browser/chromium", auth.RequireRole(s.handleChromiumBrowser, store.RoleAdmin))
+	mux.HandleFunc("GET /api/files", store.PermServerFiles, s.handleFileList)
+	mux.HandleFunc("GET /api/files/content", store.PermServerFiles, s.handleFileContent)
+	mux.HandleFunc("GET /api/host/terminal", store.PermServerTerminal, s.handleHostTerminal)
+	mux.HandleFunc("/api/browser/chromium", store.PermServerBrowser, s.handleChromiumBrowser)
 	// The proxy fallback (handleBrowserProxy, handleBrowserWebSocket and
 	// handleClearBrowserCookies) is deliberately not routed: it serves other
 	// sites' pages from ServerDash's own origin, so their scripts could call
 	// this API, including the host shell, with the admin's session. It needs
 	// a separate origin before it can be turned on.
 	// --- Host services / journal (native installs with systemd) ---
-	mux.HandleFunc("GET /api/services", auth.RequireRole(s.handleListServices, store.RoleAdmin, store.RoleOperator))
-	mux.HandleFunc("POST /api/services/{name}/{action}", auth.RequireRole(s.handleServiceAction, store.RoleAdmin))
-	mux.HandleFunc("GET /api/journal", auth.RequireRole(s.handleJournal, store.RoleAdmin, store.RoleOperator))
-	mux.HandleFunc("GET /api/system/interfaces", s.handleInterfaces)
+	mux.HandleFunc("GET /api/services", store.PermServicesView, s.handleListServices)
+	mux.HandleFunc("POST /api/services/{name}/{action}", store.PermServicesControl, s.handleServiceAction)
+	mux.HandleFunc("GET /api/journal", store.PermServerLogs, s.handleJournal)
+	mux.HandleFunc("GET /api/system/interfaces", anyUser, s.handleInterfaces)
 	// Process command lines and socket owners can leak secrets (tokens in
 	// argv), so these tools are limited to operators and admins; sending
 	// signals is admin-only, matching the terminal.
-	mux.HandleFunc("GET /api/system/processes", auth.RequireRole(s.handleProcesses, store.RoleAdmin, store.RoleOperator))
-	mux.HandleFunc("GET /api/system/ports", auth.RequireRole(s.handlePorts, store.RoleAdmin, store.RoleOperator))
-	mux.HandleFunc("POST /api/system/processes/{pid}/signal", auth.RequireRole(s.handleSignalProcess, store.RoleAdmin))
+	mux.HandleFunc("GET /api/system/processes", store.PermServerProcesses, s.handleProcesses)
+	mux.HandleFunc("GET /api/system/ports", store.PermServerProcesses, s.handlePorts)
+	mux.HandleFunc("POST /api/system/processes/{pid}/signal", store.PermServerSignal, s.handleSignalProcess)
 
 	// --- Containers (Docker/Podman) ---
-	mux.HandleFunc("GET /api/containers", s.handleListContainers)
-	mux.HandleFunc("POST /api/containers/create", auth.RequireRole(s.handleCreateContainer, store.RoleAdmin, store.RoleOperator))
-	mux.HandleFunc("DELETE /api/containers/{id}", auth.RequireRole(s.handleRemoveContainer, store.RoleAdmin))
-	mux.HandleFunc("POST /api/containers/{id}/start", auth.RequireRole(s.handleStart, store.RoleAdmin, store.RoleOperator))
-	mux.HandleFunc("POST /api/containers/{id}/stop", auth.RequireRole(s.handleStop, store.RoleAdmin, store.RoleOperator))
-	mux.HandleFunc("POST /api/containers/{id}/restart", auth.RequireRole(s.handleRestart, store.RoleAdmin, store.RoleOperator))
-	mux.HandleFunc("GET /api/containers/{id}/logs", s.handleLogs)
+	mux.HandleFunc("GET /api/containers", store.PermContainersView, s.handleListContainers)
+	mux.HandleFunc("POST /api/containers/create", store.PermContainersDeploy, s.handleCreateContainer)
+	mux.HandleFunc("DELETE /api/containers/{id}", store.PermContainersDelete, s.handleRemoveContainer)
+	mux.HandleFunc("POST /api/containers/{id}/start", store.PermContainersControl, s.handleStart)
+	mux.HandleFunc("POST /api/containers/{id}/stop", store.PermContainersControl, s.handleStop)
+	mux.HandleFunc("POST /api/containers/{id}/restart", store.PermContainersControl, s.handleRestart)
+	mux.HandleFunc("GET /api/containers/{id}/logs", store.PermContainersLogs, s.handleLogs)
 	// --- ServerDash Containers (native installs only) ---
-	mux.HandleFunc("GET /api/managed-containers", auth.RequireRole(s.handleListManagedContainers, store.RoleAdmin, store.RoleOperator))
-	mux.HandleFunc("POST /api/managed-containers", auth.RequireRole(s.handleCreateManagedContainer, store.RoleAdmin, store.RoleOperator))
-	mux.HandleFunc("POST /api/managed-containers/adopt", auth.RequireRole(s.handleAdoptManagedContainer, store.RoleAdmin, store.RoleOperator))
-	mux.HandleFunc("PUT /api/managed-containers/{id}", auth.RequireRole(s.handleUpdateManagedContainer, store.RoleAdmin, store.RoleOperator))
-	mux.HandleFunc("DELETE /api/managed-containers/{id}", auth.RequireRole(s.handleDeleteManagedContainer, store.RoleAdmin))
-	mux.HandleFunc("POST /api/managed-containers/{id}/deploy", auth.RequireRole(s.handleDeployManagedContainer, store.RoleAdmin, store.RoleOperator))
-	mux.HandleFunc("POST /api/managed-containers/{id}/rollback", auth.RequireRole(s.handleRollbackManagedContainer, store.RoleAdmin, store.RoleOperator))
-	mux.HandleFunc("POST /api/managed-containers/{id}/{action}", auth.RequireRole(s.handleManagedContainerAction, store.RoleAdmin, store.RoleOperator))
+	mux.HandleFunc("GET /api/managed-containers", store.PermContainersDeploy, s.handleListManagedContainers)
+	mux.HandleFunc("POST /api/managed-containers", store.PermContainersDeploy, s.handleCreateManagedContainer)
+	mux.HandleFunc("POST /api/managed-containers/adopt", store.PermContainersDeploy, s.handleAdoptManagedContainer)
+	mux.HandleFunc("PUT /api/managed-containers/{id}", store.PermContainersDeploy, s.handleUpdateManagedContainer)
+	mux.HandleFunc("DELETE /api/managed-containers/{id}", store.PermContainersDelete, s.handleDeleteManagedContainer)
+	mux.HandleFunc("POST /api/managed-containers/{id}/deploy", store.PermContainersDeploy, s.handleDeployManagedContainer)
+	mux.HandleFunc("POST /api/managed-containers/{id}/rollback", store.PermContainersDeploy, s.handleRollbackManagedContainer)
+	mux.HandleFunc("POST /api/managed-containers/{id}/{action}", store.PermContainersControl, s.handleManagedContainerAction)
 	// --- Images (Docker/Podman) ---
-	mux.HandleFunc("GET /api/images", s.handleListImages)
-	mux.HandleFunc("POST /api/images/pull", auth.RequireRole(s.handlePullImage, store.RoleAdmin, store.RoleOperator))
-	mux.HandleFunc("DELETE /api/images/{id}", auth.RequireRole(s.handleRemoveImage, store.RoleAdmin))
-	mux.HandleFunc("PUT /api/containers/{id}/nickname", auth.RequireRole(s.handleSetContainerNickname, store.RoleAdmin, store.RoleOperator))
-	mux.HandleFunc("DELETE /api/containers/{id}/nickname", auth.RequireRole(s.handleDeleteContainerNickname, store.RoleAdmin, store.RoleOperator))
+	mux.HandleFunc("GET /api/images", store.PermContainersView, s.handleListImages)
+	mux.HandleFunc("POST /api/images/pull", store.PermContainersDeploy, s.handlePullImage)
+	mux.HandleFunc("DELETE /api/images/{id}", store.PermContainersDelete, s.handleRemoveImage)
+	mux.HandleFunc("PUT /api/containers/{id}/nickname", store.PermContainersControl, s.handleSetContainerNickname)
+	mux.HandleFunc("DELETE /api/containers/{id}/nickname", store.PermContainersControl, s.handleDeleteContainerNickname)
 	// A shell in a container is as powerful as Scripts (arbitrary code
 	// execution), so it's gated the same way: admin only.
-	mux.HandleFunc("GET /api/containers/{id}/terminal", auth.RequireRole(s.handleContainerTerminal, store.RoleAdmin))
+	mux.HandleFunc("GET /api/containers/{id}/terminal", store.PermContainersTerminal, s.handleContainerTerminal)
 
 	// --- Kubernetes ---
-	mux.HandleFunc("GET /api/k8s/status", s.handleK8sStatus)
-	mux.HandleFunc("GET /api/k8s/pods", s.handleK8sListPods)
-	mux.HandleFunc("DELETE /api/k8s/pods/{namespace}/{name}", auth.RequireRole(s.handleK8sDeletePod, store.RoleAdmin, store.RoleOperator))
-	mux.HandleFunc("GET /api/k8s/deployments", s.handleK8sListDeployments)
-	mux.HandleFunc("POST /api/k8s/deployments/{namespace}/{name}/scale", auth.RequireRole(s.handleK8sScaleDeployment, store.RoleAdmin, store.RoleOperator))
-	mux.HandleFunc("POST /api/k8s/deployments/{namespace}/{name}/restart", auth.RequireRole(s.handleK8sRestartDeployment, store.RoleAdmin, store.RoleOperator))
-	mux.HandleFunc("GET /api/k8s/services", s.handleK8sListServices)
-	mux.HandleFunc("POST /api/k8s/pods/{namespace}/{name}/restart", auth.RequireRole(s.handleK8sRestartPod, store.RoleAdmin, store.RoleOperator))
-	mux.HandleFunc("GET /api/k8s/pods/{namespace}/{name}/logs", s.handleK8sPodLogs)
-	mux.HandleFunc("PUT /api/k8s/pods/{namespace}/{name}/nickname", auth.RequireRole(s.handleSetK8sNickname, store.RoleAdmin, store.RoleOperator))
-	mux.HandleFunc("DELETE /api/k8s/pods/{namespace}/{name}/nickname", auth.RequireRole(s.handleDeleteK8sNickname, store.RoleAdmin, store.RoleOperator))
+	mux.HandleFunc("GET /api/k8s/status", store.PermKubernetesView, s.handleK8sStatus)
+	mux.HandleFunc("GET /api/k8s/pods", store.PermKubernetesView, s.handleK8sListPods)
+	mux.HandleFunc("DELETE /api/k8s/pods/{namespace}/{name}", store.PermKubernetesManage, s.handleK8sDeletePod)
+	mux.HandleFunc("GET /api/k8s/deployments", store.PermKubernetesView, s.handleK8sListDeployments)
+	mux.HandleFunc("POST /api/k8s/deployments/{namespace}/{name}/scale", store.PermKubernetesManage, s.handleK8sScaleDeployment)
+	mux.HandleFunc("POST /api/k8s/deployments/{namespace}/{name}/restart", store.PermKubernetesManage, s.handleK8sRestartDeployment)
+	mux.HandleFunc("GET /api/k8s/services", store.PermKubernetesView, s.handleK8sListServices)
+	mux.HandleFunc("POST /api/k8s/pods/{namespace}/{name}/restart", store.PermKubernetesManage, s.handleK8sRestartPod)
+	mux.HandleFunc("GET /api/k8s/pods/{namespace}/{name}/logs", store.PermKubernetesLogs, s.handleK8sPodLogs)
+	mux.HandleFunc("PUT /api/k8s/pods/{namespace}/{name}/nickname", store.PermKubernetesManage, s.handleSetK8sNickname)
+	mux.HandleFunc("DELETE /api/k8s/pods/{namespace}/{name}/nickname", store.PermKubernetesManage, s.handleDeleteK8sNickname)
 
-	// --- Automation (admin) ---
-	mux.HandleFunc("GET /api/automation/rules", auth.RequireRole(s.handleListAutomationRules, store.RoleAdmin))
-	mux.HandleFunc("PUT /api/automation/rules/{id}", auth.RequireRole(s.handleUpdateAutomationRule, store.RoleAdmin))
-	mux.HandleFunc("POST /api/automation/prune", auth.RequireRole(s.handlePruneNow, store.RoleAdmin))
+	// --- Automation ---
+	mux.HandleFunc("GET /api/automation/rules", store.PermRules, s.handleListAutomationRules)
+	mux.HandleFunc("PUT /api/automation/rules/{id}", store.PermRules, s.handleUpdateAutomationRule)
+	mux.HandleFunc("POST /api/automation/prune", store.PermRules, s.handlePruneNow)
 
-	// --- Scripts (admin) ---
-	mux.HandleFunc("GET /api/scripts", auth.RequireRole(s.handleListScripts, store.RoleAdmin))
-	mux.HandleFunc("POST /api/scripts", auth.RequireRole(s.handleCreateScript, store.RoleAdmin))
-	mux.HandleFunc("PUT /api/scripts/{id}", auth.RequireRole(s.handleUpdateScript, store.RoleAdmin))
-	mux.HandleFunc("DELETE /api/scripts/{id}", auth.RequireRole(s.handleDeleteScript, store.RoleAdmin))
-	mux.HandleFunc("POST /api/scripts/{id}/run", auth.RequireRole(s.handleRunScript, store.RoleAdmin))
-	mux.HandleFunc("GET /api/scripts/{id}/runs", auth.RequireRole(s.handleListScriptRuns, store.RoleAdmin))
+	// --- Scripts ---
+	mux.HandleFunc("GET /api/scripts", store.PermScripts, s.handleListScripts)
+	mux.HandleFunc("POST /api/scripts", store.PermScripts, s.handleCreateScript)
+	mux.HandleFunc("PUT /api/scripts/{id}", store.PermScripts, s.handleUpdateScript)
+	mux.HandleFunc("DELETE /api/scripts/{id}", store.PermScripts, s.handleDeleteScript)
+	mux.HandleFunc("POST /api/scripts/{id}/run", store.PermScripts, s.handleRunScript)
+	mux.HandleFunc("GET /api/scripts/{id}/runs", store.PermScripts, s.handleListScriptRuns)
 
-	// --- Test runner (admin) ---
-	mux.HandleFunc("POST /api/tests/run", auth.RequireRole(s.handleRunTest, store.RoleAdmin))
+	// --- Test runner ---
+	mux.HandleFunc("POST /api/tests/run", store.PermScripts, s.handleRunTest)
 
-	// --- Workflows: block-based scheduled deployment automations (admin) ---
-	mux.HandleFunc("GET /api/workflows", auth.RequireRole(s.handleListWorkflows, store.RoleAdmin))
-	mux.HandleFunc("POST /api/workflows", auth.RequireRole(s.handleCreateWorkflow, store.RoleAdmin))
-	mux.HandleFunc("PUT /api/workflows/{id}", auth.RequireRole(s.handleUpdateWorkflow, store.RoleAdmin))
-	mux.HandleFunc("DELETE /api/workflows/{id}", auth.RequireRole(s.handleDeleteWorkflow, store.RoleAdmin))
-	mux.HandleFunc("POST /api/workflows/{id}/run", auth.RequireRole(s.handleRunWorkflow, store.RoleAdmin))
-	mux.HandleFunc("GET /api/workflows/{id}/runs", auth.RequireRole(s.handleListWorkflowRuns, store.RoleAdmin))
-	mux.HandleFunc("GET /api/workflow-runs", auth.RequireRole(s.handleRecentWorkflowRuns, store.RoleAdmin))
-	mux.HandleFunc("POST /api/hooks/{token}", s.handleWorkflowHook)
+	// --- Workflows: block-based scheduled deployment automations ---
+	mux.HandleFunc("GET /api/workflows", store.PermWorkflows, s.handleListWorkflows)
+	mux.HandleFunc("POST /api/workflows", store.PermWorkflows, s.handleCreateWorkflow)
+	mux.HandleFunc("PUT /api/workflows/{id}", store.PermWorkflows, s.handleUpdateWorkflow)
+	mux.HandleFunc("DELETE /api/workflows/{id}", store.PermWorkflows, s.handleDeleteWorkflow)
+	mux.HandleFunc("POST /api/workflows/{id}/run", store.PermWorkflows, s.handleRunWorkflow)
+	mux.HandleFunc("GET /api/workflows/{id}/runs", store.PermWorkflows, s.handleListWorkflowRuns)
+	mux.HandleFunc("GET /api/workflow-runs", store.PermWorkflows, s.handleRecentWorkflowRuns)
+	mux.HandleFunc("POST /api/hooks/{token}", public, s.handleWorkflowHook)
 
-	// --- Plugins: widgets for everyone signed in; managing them is admin-only,
-	// and each action declares which role may run it.
-	mux.HandleFunc("GET /api/plugins", s.handleListPlugins)
-	mux.HandleFunc("POST /api/plugins/reload", auth.RequireRole(s.handleReloadPlugins, store.RoleAdmin))
-	mux.HandleFunc("PUT /api/plugins/{id}", auth.RequireRole(s.handleUpdatePlugin, store.RoleAdmin))
-	mux.HandleFunc("GET /api/plugins/{id}/widgets/{widget}", s.handlePluginWidget)
-	mux.HandleFunc("POST /api/plugins/{id}/actions/{action}", auth.RequireRole(s.handlePluginAction, store.RoleAdmin, store.RoleOperator))
+	// --- Plugins: widgets for everyone signed in. RunAction checks the
+	// permission for actions, because each one declares who may run it.
+	mux.HandleFunc("GET /api/plugins", anyUser, s.handleListPlugins)
+	mux.HandleFunc("POST /api/plugins/reload", store.PermPluginsManage, s.handleReloadPlugins)
+	mux.HandleFunc("PUT /api/plugins/{id}", store.PermPluginsManage, s.handleUpdatePlugin)
+	mux.HandleFunc("GET /api/plugins/{id}/widgets/{widget}", anyUser, s.handlePluginWidget)
+	mux.HandleFunc("POST /api/plugins/{id}/actions/{action}", anyUser, s.handlePluginAction)
 
 	// --- Cluster: primaries, nodes, replicas ---
-	mux.HandleFunc("GET /api/cluster", s.handleClusterOverview)
-	mux.HandleFunc("PUT /api/cluster/mode", auth.RequireRole(s.handleClusterMode, store.RoleAdmin))
-	mux.HandleFunc("POST /api/cluster/tokens", auth.RequireRole(s.handleCreateJoinToken, store.RoleAdmin))
-	mux.HandleFunc("POST /api/cluster/register", s.handleClusterRegister)
-	mux.HandleFunc("POST /api/cluster/heartbeat", s.handleClusterHeartbeat)
-	mux.HandleFunc("PUT /api/cluster/nodes/{id}", auth.RequireRole(s.handleUpdateClusterNode, store.RoleAdmin))
-	mux.HandleFunc("DELETE /api/cluster/nodes/{id}", auth.RequireRole(s.handleDeleteClusterNode, store.RoleAdmin))
-	mux.HandleFunc("/api/cluster/nodes/{id}/proxy/{path...}", s.handleClusterProxy)
-	mux.HandleFunc("POST /api/cluster/join", auth.RequireRole(s.handleClusterJoin, store.RoleAdmin))
-	mux.HandleFunc("POST /api/cluster/leave", auth.RequireRole(s.handleClusterLeave, store.RoleAdmin))
-	mux.HandleFunc("PUT /api/cluster/self", auth.RequireRole(s.handleClusterSelf, store.RoleAdmin))
+	mux.HandleFunc("GET /api/cluster", anyUser, s.handleClusterOverview)
+	mux.HandleFunc("PUT /api/cluster/mode", store.PermCluster, s.handleClusterMode)
+	mux.HandleFunc("POST /api/cluster/tokens", store.PermCluster, s.handleCreateJoinToken)
+	mux.HandleFunc("POST /api/cluster/register", public, s.handleClusterRegister)
+	mux.HandleFunc("POST /api/cluster/heartbeat", public, s.handleClusterHeartbeat)
+	mux.HandleFunc("PUT /api/cluster/nodes/{id}", store.PermCluster, s.handleUpdateClusterNode)
+	mux.HandleFunc("DELETE /api/cluster/nodes/{id}", store.PermCluster, s.handleDeleteClusterNode)
+	mux.HandleFunc("/api/cluster/nodes/{id}/proxy/{path...}", anyUser, s.handleClusterProxy)
+	mux.HandleFunc("POST /api/cluster/join", store.PermCluster, s.handleClusterJoin)
+	mux.HandleFunc("POST /api/cluster/leave", store.PermCluster, s.handleClusterLeave)
+	mux.HandleFunc("PUT /api/cluster/self", store.PermCluster, s.handleClusterSelf)
 
 	// --- Personal preferences (any signed-in user) ---
-	mux.HandleFunc("GET /api/preferences", s.handleGetPreferences)
-	mux.HandleFunc("PUT /api/preferences", s.handleUpdatePreferences)
-	mux.HandleFunc("DELETE /api/preferences", s.handleResetPreferences)
+	mux.HandleFunc("GET /api/preferences", anyUser, s.handleGetPreferences)
+	mux.HandleFunc("PUT /api/preferences", anyUser, s.handleUpdatePreferences)
+	mux.HandleFunc("DELETE /api/preferences", anyUser, s.handleResetPreferences)
 
 	// --- Settings / branding ---
-	mux.HandleFunc("GET /api/settings", s.handleGetSettings)
-	mux.HandleFunc("PUT /api/settings", auth.RequireRole(s.handleUpdateSettings, store.RoleAdmin))
-	mux.HandleFunc("POST /api/settings/logo", auth.RequireRole(s.handleUploadLogo, store.RoleAdmin))
-	mux.HandleFunc("DELETE /api/settings/logo", auth.RequireRole(s.handleDeleteLogo, store.RoleAdmin))
-	mux.HandleFunc("GET /api/branding/logo", s.handleServeLogo)
+	mux.HandleFunc("GET /api/settings", public, s.handleGetSettings)
+	mux.HandleFunc("PUT /api/settings", store.PermSettings, s.handleUpdateSettings)
+	mux.HandleFunc("POST /api/settings/logo", store.PermSettings, s.handleUploadLogo)
+	mux.HandleFunc("DELETE /api/settings/logo", store.PermSettings, s.handleDeleteLogo)
+	mux.HandleFunc("GET /api/branding/logo", public, s.handleServeLogo)
 
-	// --- Audit log (admin): reading only, there is no way to change it ---
-	mux.HandleFunc("GET /api/audit", auth.RequireRole(s.handleListAudit, store.RoleAdmin))
-	mux.HandleFunc("GET /api/audit/export", auth.RequireRole(s.handleExportAudit, store.RoleAdmin))
+	// --- Audit log: reading only, there is no way to change it ---
+	mux.HandleFunc("GET /api/audit", store.PermAuditView, s.handleListAudit)
+	mux.HandleFunc("GET /api/audit/export", store.PermAuditView, s.handleExportAudit)
 
-	// --- Email alerts (admin) ---
-	mux.HandleFunc("GET /api/alerts", auth.RequireRole(s.handleGetAlerts, store.RoleAdmin))
-	mux.HandleFunc("PUT /api/alerts", auth.RequireRole(s.handleUpdateAlerts, store.RoleAdmin))
-	mux.HandleFunc("POST /api/alerts/test", auth.RequireRole(s.handleTestAlert, store.RoleAdmin))
+	// --- Email alerts ---
+	mux.HandleFunc("GET /api/alerts", store.PermAlerts, s.handleGetAlerts)
+	mux.HandleFunc("PUT /api/alerts", store.PermAlerts, s.handleUpdateAlerts)
+	mux.HandleFunc("POST /api/alerts/test", store.PermAlerts, s.handleTestAlert)
 
-	// --- Self-update (admin) ---
-	mux.HandleFunc("GET /api/updates/status", auth.RequireRole(s.handleUpdateStatus, store.RoleAdmin))
-	mux.HandleFunc("POST /api/updates/apply", auth.RequireRole(s.handleApplyUpdate, store.RoleAdmin))
+	// --- Self-update ---
+	mux.HandleFunc("GET /api/updates/status", store.PermUpdates, s.handleUpdateStatus)
+	mux.HandleFunc("POST /api/updates/apply", store.PermUpdates, s.handleApplyUpdate)
 
 	authMW := &auth.Middleware{
 		Store:       s.store,

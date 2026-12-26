@@ -15,9 +15,14 @@ func (s *Server) handleListUsers(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-	out := make([]userDTO, 0, len(users))
+	type listed struct {
+		userDTO
+		Manageable bool `json:"manageable"` // see (*Server).manageable
+	}
+	actor, _ := auth.UserFromContext(r.Context())
+	out := make([]listed, 0, len(users))
 	for _, u := range users {
-		out = append(out, userResponse(u))
+		out = append(out, listed{userResponse(u), actor.Permissions.Covers(u.Permissions)})
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -38,13 +43,13 @@ func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
-	role := store.Role(req.Role)
-	if !role.Valid() {
-		writeError(w, http.StatusBadRequest, errors.New("role must be admin, operator, or viewer"))
+	role, err := s.grantable(r, req.Role)
+	if err != nil {
+		writeError(w, statusForRoleErr(err), err)
 		return
 	}
 
-	user, err := s.store.CreateUser(r.Context(), req.Username, req.Password, role)
+	user, err := s.store.CreateUser(r.Context(), req.Username, req.Password, role.ID)
 	if err != nil {
 		writeError(w, http.StatusConflict, err)
 		return
@@ -73,13 +78,17 @@ func (s *Server) handleSetUserRole(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
-	role := store.Role(req.Role)
-	if !role.Valid() {
-		writeError(w, http.StatusBadRequest, errors.New("role must be admin, operator, or viewer"))
+	if _, err := s.manageable(r, id); err != nil {
+		writeError(w, statusForRoleErr(err), err)
+		return
+	}
+	role, err := s.grantable(r, req.Role)
+	if err != nil {
+		writeError(w, statusForRoleErr(err), err)
 		return
 	}
 
-	if err := s.store.SetUserRole(r.Context(), id, role); err != nil {
+	if err := s.store.SetUserRole(r.Context(), id, role.ID); err != nil {
 		writeError(w, statusForStoreErr(err), err)
 		return
 	}
@@ -105,6 +114,10 @@ func (s *Server) handleSetUserPassword(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, errors.New("password must be at least 8 characters"))
 		return
 	}
+	if _, err := s.manageable(r, id); err != nil {
+		writeError(w, statusForRoleErr(err), err)
+		return
+	}
 	if err := s.store.SetUserPassword(r.Context(), id, req.Password); err != nil {
 		writeError(w, statusForStoreErr(err), err)
 		return
@@ -124,6 +137,10 @@ func (s *Server) handleDeleteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if _, err := s.manageable(r, id); err != nil {
+		writeError(w, statusForRoleErr(err), err)
+		return
+	}
 	if err := s.store.DeleteUser(r.Context(), id); err != nil {
 		writeError(w, statusForStoreErr(err), err)
 		return
@@ -139,7 +156,7 @@ func statusForStoreErr(err error) int {
 	if errors.Is(err, store.ErrNotFound) {
 		return http.StatusNotFound
 	}
-	if errors.Is(err, store.ErrConflict) {
+	if errors.Is(err, store.ErrConflict) || errors.Is(err, store.ErrLastAdmin) {
 		return http.StatusConflict
 	}
 	return http.StatusInternalServerError

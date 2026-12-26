@@ -123,7 +123,7 @@ func TestPermissionsMustBeApproved(t *testing.T) {
 	if _, err := m.Widget(ctx, "demo", "main", true); !errors.Is(err, ErrNeedsApproval) {
 		t.Fatalf("widget ran with a new permission: %v", err)
 	}
-	if _, err := m.RunAction(ctx, "demo", "go", store.RoleAdmin); !errors.Is(err, ErrNeedsApproval) {
+	if _, err := m.RunAction(ctx, "demo", "go", store.AllPermissions()); !errors.Is(err, ErrNeedsApproval) {
 		t.Fatalf("action ran with a new permission: %v", err)
 	}
 	if err := m.SetState(ctx, "demo", on, nil); err != nil {
@@ -263,7 +263,7 @@ func TestExamplePlugin(t *testing.T) {
 			t.Fatalf("%s: %+v, %v", want.widget, res, err)
 		}
 	}
-	if out, err := m.RunAction(ctx, "url-check", "clear", store.RoleOperator); err != nil || !strings.Contains(out, "cleared") {
+	if out, err := m.RunAction(ctx, "url-check", "clear", store.PermissionSet{store.PermPluginsRun}); err != nil || !strings.Contains(out, "cleared") {
 		t.Fatalf("clear: %q, %v", out, err)
 	}
 	if res, _ := m.Widget(ctx, "url-check", "history", true); !strings.Contains(string(res.Data), `"rows":[]`) {

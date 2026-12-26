@@ -223,7 +223,7 @@ type Executor struct {
 
 // PluginRunner runs plugin actions; implemented by plugins.Manager.
 type PluginRunner interface {
-	RunAction(ctx context.Context, id, actionID string, role store.Role) (string, error)
+	RunAction(ctx context.Context, id, actionID string, can store.PermissionSet) (string, error)
 }
 
 // Context describes why a run is happening; its fields are available to
@@ -428,7 +428,7 @@ func (e *Executor) runBlock(ctx context.Context, b Block, st *runState) (string,
 		if e.Plugins == nil {
 			return "", fmt.Errorf("plugins aren't available")
 		}
-		return e.Plugins.RunAction(ctx, b.Plugin, b.PluginAction, store.RoleAdmin)
+		return e.Plugins.RunAction(ctx, b.Plugin, b.PluginAction, store.AllPermissions())
 
 	case BlockGitPull:
 		// ServerDash's container runs as root while a bind-mounted project

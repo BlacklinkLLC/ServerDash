@@ -262,7 +262,7 @@ func TestReplicasMirrorLinks(t *testing.T) {
 	sync := func() []store.ReplicatedUser {
 		users, err := primary.ExportUsers(ctx)
 		if err == nil {
-			err = replica.ReplaceUsers(ctx, users)
+			err = replica.ReplaceUsers(ctx, users, nil)
 		}
 		if err != nil {
 			t.Fatal(err)
@@ -275,7 +275,7 @@ func TestReplicasMirrorLinks(t *testing.T) {
 	}
 	// A primary from before this feature says nothing about links.
 	users[0].Identities = nil
-	if err := replica.ReplaceUsers(ctx, users); err != nil {
+	if err := replica.ReplaceUsers(ctx, users, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := replica.UserByIdentity(ctx, "i", "s"); err != nil {

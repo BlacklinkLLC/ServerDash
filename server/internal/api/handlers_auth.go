@@ -144,14 +144,18 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 }
 
 type userDTO struct {
-	ID        int64  `json:"id"`
-	Username  string `json:"username"`
-	Role      string `json:"role"`
-	CreatedAt string `json:"createdAt"`
+	ID       int64  `json:"id"`
+	Username string `json:"username"`
+	Role     string `json:"role"`
+	RoleName string `json:"roleName"`
+	// Permissions decide what the dashboard shows. The server checks them
+	// again on every request.
+	Permissions store.PermissionSet `json:"permissions"`
+	CreatedAt   string              `json:"createdAt"`
 }
 
 func userResponse(u store.User) userDTO {
-	return userDTO{ID: u.ID, Username: u.Username, Role: string(u.Role), CreatedAt: u.CreatedAt.Format(timeFormat)}
+	return userDTO{ID: u.ID, Username: u.Username, Role: string(u.Role), RoleName: u.RoleName, Permissions: u.Permissions, CreatedAt: u.CreatedAt.Format(timeFormat)}
 }
 
 // normalizeCode makes setup-code entry forgiving: case, spaces, and the

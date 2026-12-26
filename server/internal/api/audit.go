@@ -57,6 +57,9 @@ var auditRules = map[string]auditRule{
 	"PUT /api/users/{id}/role":          {action: "user.role", target: userTarget, body: []string{"role"}},
 	"PUT /api/users/{id}/password":      {action: "user.password", target: userTarget},
 	"DELETE /api/users/{id}":            {action: "user.delete", target: userTarget},
+	"POST /api/roles":                   {action: "user.role-create", body: []string{"name"}},
+	"PUT /api/roles/{id}":               {action: "user.role-update", target: roleTarget},
+	"DELETE /api/roles/{id}":            {action: "user.role-delete", target: roleTarget},
 	"POST /api/identities/{id}/approve": {action: "user.sso-approve", target: identityTarget, body: []string{"role", "userId"}},
 	"DELETE /api/identities/{id}":       {action: "user.sso-remove", target: identityTarget},
 
@@ -185,6 +188,13 @@ func nodeTarget(s *Server, r *http.Request) string {
 	return r.PathValue("id")
 }
 
+func roleTarget(s *Server, r *http.Request) string {
+	if role, err := s.store.GetRole(r.Context(), store.Role(r.PathValue("id"))); err == nil {
+		return role.Name
+	}
+	return r.PathValue("id")
+}
+
 func containerTarget(s *Server, r *http.Request) string {
 	id := r.PathValue("id")
 	if s.docker != nil {
@@ -220,15 +230,20 @@ func auditOf(r *http.Request) *store.AuditEntry {
 	return &store.AuditEntry{}
 }
 
-// auditedMux adds the audit log to routes as they're registered.
+// auditedMux adds the permission check and the audit log to routes as
+// they're registered.
 type auditedMux struct {
 	*http.ServeMux
 	s        *Server
 	patterns []string
+	access   map[string]access
 }
 
-func (m *auditedMux) HandleFunc(pattern string, h http.HandlerFunc) {
+func (m *auditedMux) HandleFunc(pattern string, need access, h http.HandlerFunc) {
 	m.patterns = append(m.patterns, pattern)
+	m.access[pattern] = need
+	// Inside the audit wrapper, so that refusals are recorded too.
+	h = m.s.require(need, h)
 	if rule, ok := auditRules[pattern]; ok {
 		h = m.s.audited(rule, h)
 	}

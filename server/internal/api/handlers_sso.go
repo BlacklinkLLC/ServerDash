@@ -217,13 +217,22 @@ func (s *Server) handleApproveIdentity(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
+	// Linking lets whoever is waiting sign in as that account, so it needs
+	// as much as changing the account does.
+	var role store.RoleInfo
+	if req.UserID != 0 {
+		_, err = s.manageable(r, req.UserID)
+	} else {
+		role, err = s.grantable(r, req.Role)
+	}
+	if err != nil {
+		writeError(w, statusForRoleErr(err), err)
+		return
+	}
 	if req.UserID != 0 {
 		err = s.store.LinkIdentity(r.Context(), id, req.UserID)
-	} else if role := store.Role(req.Role); role.Valid() {
-		_, err = s.store.ApproveIdentity(r.Context(), id, role)
 	} else {
-		writeError(w, http.StatusBadRequest, errors.New("role must be admin, operator, or viewer"))
-		return
+		_, err = s.store.ApproveIdentity(r.Context(), id, role.ID)
 	}
 	if err != nil {
 		writeError(w, statusForStoreErr(err), err)
@@ -237,6 +246,20 @@ func (s *Server) handleDeleteIdentity(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err)
 		return
+	}
+	// Unlinking signs the account out.
+	list, err := s.store.ListIdentities(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	for _, i := range list {
+		if i.ID == id && i.UserID != 0 {
+			if _, err := s.manageable(r, i.UserID); err != nil {
+				writeError(w, statusForRoleErr(err), err)
+				return
+			}
+		}
 	}
 	if err := s.store.DeleteIdentity(r.Context(), id); err != nil {
 		writeError(w, statusForStoreErr(err), err)

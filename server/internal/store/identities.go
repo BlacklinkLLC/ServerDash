@@ -30,16 +30,11 @@ const maxPendingIdentities = 100
 // UserByIdentity finds the account linked to exactly this issuer and
 // subject, or ErrNotFound.
 func (s *Store) UserByIdentity(ctx context.Context, issuer, subject string) (User, error) {
-	var u User
-	err := s.DB.QueryRowContext(ctx, `
-		SELECT u.id, u.username, u.role, u.created_at
+	return s.scanUser(ctx, s.DB.QueryRowContext(ctx, `
+		SELECT u.id, u.username, `+effectiveRole+`, u.created_at
 		FROM identities i JOIN users u ON u.id = i.user_id
 		WHERE i.issuer = ? AND i.subject = ?
-	`, issuer, subject).Scan(&u.ID, &u.Username, &u.Role, &u.CreatedAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return User{}, ErrNotFound
-	}
-	return u, err
+	`, issuer, subject))
 }
 
 // SeenIdentity records a verified sign-in, adding unknown ones to the
@@ -127,7 +122,8 @@ func (s *Store) ApproveIdentity(ctx context.Context, id int64, role Role) (User,
 		username = fmt.Sprintf("%s-%d", base, n)
 	}
 	// "!" is not a bcrypt hash, so no password matches it.
-	res, err := tx.ExecContext(ctx, `INSERT INTO users (username, password_hash, role) VALUES (?, '!', ?)`, username, string(role))
+	column, custom := role.columns()
+	res, err := tx.ExecContext(ctx, `INSERT INTO users (username, password_hash, role, custom_role) VALUES (?, '!', ?, ?)`, username, column, custom)
 	if err != nil {
 		return User{}, err
 	}

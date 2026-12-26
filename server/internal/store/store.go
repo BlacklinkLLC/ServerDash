@@ -32,6 +32,14 @@ CREATE TABLE IF NOT EXISTS sessions (
 	expires_at DATETIME NOT NULL
 );
 
+-- Roles made by an admin. permissions is a JSON list.
+CREATE TABLE IF NOT EXISTS roles (
+	id          TEXT PRIMARY KEY,
+	name        TEXT NOT NULL,
+	description TEXT NOT NULL DEFAULT '',
+	permissions TEXT NOT NULL
+);
+
 -- Single sign-on users. user_id is NULL while they wait for approval.
 CREATE TABLE IF NOT EXISTS identities (
 	id             INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -247,6 +255,8 @@ var columnMigrations = []struct{ table, column, ddl string }{
 	// JSON: the workflow's trigger (schedule or event) and on-failure alert.
 	// Empty means the legacy daily trigger_time/trigger_tz.
 	{"workflows", "options", `ALTER TABLE workflows ADD COLUMN options TEXT NOT NULL DEFAULT ''`},
+	// A role other than the original three; see effectiveRole.
+	{"users", "custom_role", `ALTER TABLE users ADD COLUMN custom_role TEXT NOT NULL DEFAULT ''`},
 }
 
 func addColumns(db *sql.DB) error {

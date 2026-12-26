@@ -60,11 +60,24 @@ func (s *Server) clusterAuth(r *http.Request) (store.User, bool, error) {
 		return store.User{}, false, errors.New("this endpoint isn't available through the cluster")
 	}
 	role := store.Role(r.Header.Get(cluster.RoleHeader))
-	if !role.Valid() {
+	if !role.Original() {
 		role = store.RoleViewer
 	}
-	name := r.Header.Get(cluster.UserHeader)
-	return store.User{ID: -1, Username: "primary/" + name, Role: role}, true, nil
+	u := store.User{ID: -1, Username: "primary/" + r.Header.Get(cluster.UserHeader), Role: role}
+	info, err := s.store.GetRole(r.Context(), role)
+	if err != nil {
+		return store.User{}, false, err
+	}
+	u.RoleName, u.Permissions = info.Name, info.Permissions
+	// A primary from before custom roles sends only the role.
+	if sent, ok := r.Header[http.CanonicalHeaderKey(cluster.PermissionsHeader)]; ok {
+		var list []store.Permission
+		for _, p := range strings.Split(strings.Join(sent, ","), ",") {
+			list = append(list, store.Permission(p))
+		}
+		u.Permissions = store.KnownPermissions(list)
+	}
+	return u, true, nil
 }
 
 // collectStatus is the summary this server reports about itself, both in
@@ -347,8 +360,23 @@ func (s *Server) handleClusterProxy(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, errors.New("this endpoint isn't available through the cluster"))
 		return
 	}
-	// Admin-only endpoints on the node (e.g. the terminal, signals) still
-	// require the user to be an admin here: the role is forwarded as-is.
+	need, known := s.accessFor(r.Method, path)
+	if !known {
+		writeError(w, http.StatusNotFound, errors.New("there's no such endpoint"))
+		return
+	}
+	if need != anyUser && !user.Can(need) {
+		writeError(w, http.StatusForbidden, errForbidden)
+		return
+	}
+	role := user.Role
+	if !role.Original() {
+		role = nearestRole(r.Context(), s.store, need)
+	}
+	permissions := make([]string, len(user.Permissions))
+	for i, p := range user.Permissions {
+		permissions[i] = string(p)
+	}
 	target, err := url.Parse(node.URL)
 	if err != nil {
 		writeError(w, http.StatusBadGateway, err)
@@ -366,7 +394,8 @@ func (s *Server) handleClusterProxy(w http.ResponseWriter, r *http.Request) {
 			pr.Out.Header.Del(sso.AccessHeader)
 			pr.Out.Header.Del("Origin")
 			pr.Out.Header.Set(cluster.AuthHeader, node.ID+":"+node.Secret)
-			pr.Out.Header.Set(cluster.RoleHeader, string(user.Role))
+			pr.Out.Header.Set(cluster.RoleHeader, string(role))
+			pr.Out.Header.Set(cluster.PermissionsHeader, strings.Join(permissions, ","))
 			pr.Out.Header.Set(cluster.UserHeader, user.Username)
 		},
 		ModifyResponse: func(resp *http.Response) error {
@@ -379,6 +408,8 @@ func (s *Server) handleClusterProxy(w http.ResponseWriter, r *http.Request) {
 	}
 	w, done := s.auditProxy(w, r, node.Name, path)
 	defer done()
+	w, unwatch := s.watchAccess(w, r, user, need)
+	defer unwatch()
 	proxy.ServeHTTP(w, r)
 }
 

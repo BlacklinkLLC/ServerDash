@@ -14,18 +14,18 @@ type pluginDTO struct {
 	*plugins.Plugin
 	Enabled   bool              `json:"enabled"`
 	Dashboard bool              `json:"dashboard"`
-	Values    map[string]string `json:"values,omitempty"` // admins only
-	// Needs and Approval (approved, needed or review) are for admins only.
+	Values    map[string]string `json:"values,omitempty"` // for plugins.manage only
+	// Needs and Approval (approved, needed or review) are for plugins.manage only.
 	// An empty Needs is an answer too, so it's always sent.
 	Needs    []plugins.Permission `json:"needs"`
 	Approval string               `json:"approval,omitempty"`
 }
 
-// handleListPlugins: admins see every plugin with its settings; everyone
+// handleListPlugins: people who manage plugins see every plugin with its settings; everyone
 // else sees only enabled plugins, without commands or setting values.
 func (s *Server) handleListPlugins(w http.ResponseWriter, r *http.Request) {
 	user, _ := auth.UserFromContext(r.Context())
-	admin := user.Role == store.RoleAdmin
+	admin := user.Can(store.PermPluginsManage)
 	out := []pluginDTO{}
 	for _, p := range s.plugins.List() {
 		st := s.plugins.State(r.Context(), p.ID)
@@ -45,7 +45,7 @@ func (s *Server) handleListPlugins(w http.ResponseWriter, r *http.Request) {
 			}
 			cp.Actions = []plugins.Action{}
 			for _, a := range p.Actions {
-				if a.Role == "operator" && user.Role == store.RoleOperator {
+				if a.AllowedFor(user.Permissions) {
 					a.Command = ""
 					cp.Actions = append(cp.Actions, a)
 				}
@@ -107,7 +107,7 @@ func (s *Server) handlePluginWidget(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handlePluginAction(w http.ResponseWriter, r *http.Request) {
 	user, _ := auth.UserFromContext(r.Context())
-	out, err := s.plugins.RunAction(r.Context(), r.PathValue("id"), r.PathValue("action"), user.Role)
+	out, err := s.plugins.RunAction(r.Context(), r.PathValue("id"), r.PathValue("action"), user.Permissions)
 	if err != nil {
 		status := http.StatusBadRequest
 		if errors.Is(err, plugins.ErrForbidden) {

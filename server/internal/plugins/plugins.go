@@ -73,7 +73,12 @@ type Action struct {
 	Danger  bool   `json:"danger,omitempty"`
 }
 
-// ErrForbidden is returned when the caller's role can't run an action.
+// AllowedFor reports whether someone with these permissions may run it.
+func (a Action) AllowedFor(can store.PermissionSet) bool {
+	return can.Has(store.PermPluginsManage) || a.Role == "operator" && can.Has(store.PermPluginsRun)
+}
+
+// ErrForbidden is returned when the caller can't run an action.
 var ErrForbidden = errors.New("you don't have permission to run this action")
 
 type Manifest struct {
@@ -422,9 +427,9 @@ func (m *Manager) Widget(ctx context.Context, id, widgetID string, force bool) (
 	return res, nil
 }
 
-// RunAction runs one of a plugin's actions. role is the caller's role, or
-// "admin" for workflows.
-func (m *Manager) RunAction(ctx context.Context, id, actionID string, role store.Role) (string, error) {
+// RunAction runs one of a plugin's actions. can is what the caller may do;
+// workflows may do everything.
+func (m *Manager) RunAction(ctx context.Context, id, actionID string, can store.PermissionSet) (string, error) {
 	p, ok := m.Get(id)
 	if !ok {
 		return "", fmt.Errorf("no plugin %q", id)
@@ -437,7 +442,7 @@ func (m *Manager) RunAction(ctx context.Context, id, actionID string, role store
 		if a.ID != actionID {
 			continue
 		}
-		if role != store.RoleAdmin && !(a.Role == "operator" && role == store.RoleOperator) {
+		if !a.AllowedFor(can) {
 			return "", ErrForbidden
 		}
 		out, err := m.run(ctx, p, st, a.Command, actionTimeout)

@@ -130,22 +130,3 @@ func (m *Middleware) Wrap(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
-
-// RequireRole wraps a handler so it 403s unless the authenticated user
-// (already injected by Middleware) has one of the allowed roles.
-func RequireRole(next http.HandlerFunc, allowed ...store.Role) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		user, ok := UserFromContext(r.Context())
-		if !ok {
-			http.Error(w, `{"error":"authentication required"}`, http.StatusUnauthorized)
-			return
-		}
-		for _, role := range allowed {
-			if user.Role == role {
-				next.ServeHTTP(w, r)
-				return
-			}
-		}
-		http.Error(w, `{"error":"forbidden"}`, http.StatusForbidden)
-	}
-}

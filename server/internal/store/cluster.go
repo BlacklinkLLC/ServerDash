@@ -131,6 +131,7 @@ type ReplicatedUser struct {
 	Username     string `json:"username"`
 	PasswordHash string `json:"passwordHash"`
 	Role         string `json:"role"`
+	CustomRole   string `json:"customRole,omitempty"`
 	// Identities are the user's single sign-on links. nil (as opposed to
 	// empty) means the primary is too old to send them.
 	Identities []ReplicatedIdentity `json:"identities"`
@@ -143,7 +144,7 @@ type ReplicatedIdentity struct {
 }
 
 func (s *Store) ExportUsers(ctx context.Context) ([]ReplicatedUser, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT username, password_hash, role FROM users ORDER BY username`)
+	rows, err := s.DB.QueryContext(ctx, `SELECT username, password_hash, role, custom_role FROM users ORDER BY username`)
 	if err != nil {
 		return nil, err
 	}
@@ -151,7 +152,7 @@ func (s *Store) ExportUsers(ctx context.Context) ([]ReplicatedUser, error) {
 	out := []ReplicatedUser{}
 	for rows.Next() {
 		var u ReplicatedUser
-		if err := rows.Scan(&u.Username, &u.PasswordHash, &u.Role); err != nil {
+		if err := rows.Scan(&u.Username, &u.PasswordHash, &u.Role, &u.CustomRole); err != nil {
 			return nil, err
 		}
 		u.Identities = []ReplicatedIdentity{}
@@ -185,10 +186,14 @@ func (s *Store) ExportUsers(ctx context.Context) ([]ReplicatedUser, error) {
 	return out, links.Err()
 }
 
+// ExportRoles returns the custom roles, for replicas.
+func (s *Store) ExportRoles(ctx context.Context) ([]RoleInfo, error) { return s.customRoles(ctx) }
+
 // ReplaceUsers makes this instance's users exactly match users, keyed by
 // username: existing accounts keep their id (so their sessions survive a
 // password-unchanged sync), new ones are added, missing ones removed.
-func (s *Store) ReplaceUsers(ctx context.Context, users []ReplicatedUser) error {
+// roles are the primary's custom roles.
+func (s *Store) ReplaceUsers(ctx context.Context, users []ReplicatedUser, roles []RoleInfo) error {
 	if len(users) == 0 {
 		return errors.New("refusing to replicate an empty user list")
 	}
@@ -197,16 +202,19 @@ func (s *Store) ReplaceUsers(ctx context.Context, users []ReplicatedUser) error 
 		return err
 	}
 	defer tx.Rollback()
+	if err := replaceRoles(ctx, tx, roles); err != nil {
+		return err
+	}
 	keep := map[string]bool{}
 	for _, u := range users {
-		if !Role(u.Role).Valid() {
+		if !Role(u.Role).Original() {
 			continue
 		}
 		keep[u.Username] = true
 		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)
-			ON CONFLICT (username) DO UPDATE SET password_hash = excluded.password_hash, role = excluded.role
-		`, u.Username, u.PasswordHash, u.Role); err != nil {
+			INSERT INTO users (username, password_hash, role, custom_role) VALUES (?, ?, ?, ?)
+			ON CONFLICT (username) DO UPDATE SET password_hash = excluded.password_hash, role = excluded.role, custom_role = excluded.custom_role
+		`, u.Username, u.PasswordHash, u.Role, u.CustomRole); err != nil {
 			return err
 		}
 	}
@@ -237,7 +245,7 @@ func (s *Store) ReplaceUsers(ctx context.Context, users []ReplicatedUser) error 
 // this server are kept unless the primary has linked them.
 func replaceIdentities(ctx context.Context, tx *sql.Tx, users []ReplicatedUser) error {
 	for _, u := range users {
-		if u.Identities == nil || !Role(u.Role).Valid() {
+		if u.Identities == nil || !Role(u.Role).Original() {
 			continue
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM identities WHERE user_id = (SELECT id FROM users WHERE username = ?)`, u.Username); err != nil {
@@ -246,7 +254,7 @@ func replaceIdentities(ctx context.Context, tx *sql.Tx, users []ReplicatedUser) 
 	}
 	// Second pass, so an identity can move from one user to another.
 	for _, u := range users {
-		if !Role(u.Role).Valid() {
+		if !Role(u.Role).Original() {
 			continue
 		}
 		for _, i := range u.Identities {
