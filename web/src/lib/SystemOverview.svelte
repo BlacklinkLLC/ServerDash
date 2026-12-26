@@ -4,6 +4,9 @@
 	import AreaChart from './charts/AreaChart.svelte';
 	import RangeSwitch from './charts/RangeSwitch.svelte';
 	import PluginWidget from './plugins/PluginWidget.svelte';
+	import LogViewer from './LogViewer.svelte';
+	import { api } from './api.js';
+	import { overallHealth, unhealthyContainers } from './health.js';
 	import { formatBytes, formatUptime, formatPercent, formatRate, statusFor, statusLabel } from './format.js';
 
 	let { snapshot, runtime, history = [], containers = [], processes = null, settings, widgetLayout = [], pluginWidgets = [], range = '1h', onrange, onnavigate } = $props();
@@ -20,40 +23,11 @@
 	);
 	let latest = $derived(history.at(-1));
 
-	let containerCounts = $derived.by(() => {
-		const c = { running: 0, stopped: 0, unhealthy: 0 };
-		for (const x of containers) {
-			if (x.state === 'running') c.running++;
-			else c.stopped++;
-			if (/unhealthy/i.test(x.status ?? '')) c.unhealthy++;
-		}
-		return c;
-	});
-
-	// Overall health is the worst of the headline resources; reasons list
-	// what pushed it there so the banner says *why*, not just a color.
-	let health = $derived.by(() => {
-		if (!snapshot) return { level: 'unknown', reasons: [] };
-		const checks = [
-			['CPU', snapshot.cpuPercent],
-			['Memory', snapshot.memUsedPercent],
-			...(snapshot.disks ?? []).map((d) => [`Disk ${d.path}`, d.usedPercent]),
-		];
-		if (snapshot.swapTotalBytes) checks.push(['Swap', snapshot.swapPercent]);
-		const rank = { good: 0, warning: 1, critical: 2 };
-		let level = 'good';
-		const reasons = [];
-		for (const [name, v] of checks) {
-			const s = statusFor(v, warn, crit);
-			if (s !== 'good') reasons.push(`${name} at ${formatPercent(v)}`);
-			if (rank[s] > rank[level]) level = s;
-		}
-		if (containerCounts.unhealthy) {
-			reasons.push(`${containerCounts.unhealthy} unhealthy container${containerCounts.unhealthy > 1 ? 's' : ''}`);
-			if (level === 'good') level = 'warning';
-		}
-		return { level, reasons };
-	});
+	let health = $derived(overallHealth(snapshot, containers, warn, crit));
+	let unhealthy = $derived(unhealthyContainers(containers));
+	let running = $derived(containers.filter((c) => c.state === 'running').length);
+	let stopped = $derived(containers.length - running);
+	let logsFor = $state(null);
 
 	// One line per volume, for the four fullest.
 	const volumeColors = ['var(--accent)', 'var(--blue)', 'var(--success)', 'var(--muted-strong)'];
@@ -69,7 +43,7 @@
 </script>
 
 <section class="overview">
-	<div class="grid">
+	<div class="widget-grid">
 		{#each items as item (item.id)}
 			{#if item.id === 'health'}
 				<div class={widthClass(item.width)}>
@@ -79,6 +53,14 @@
 								<span class="status-dot {health.level}"></span>
 								{statusLabel[health.level]}
 								{#if health.reasons.length}<span class="reasons">· {health.reasons.join(' · ')}</span>{/if}
+								{#if health.unhealthy.length === 1}
+									<span class="reasons">· <button class="sick" title="Show logs for {health.unhealthy[0].name}" onclick={() => (logsFor = health.unhealthy[0])}>1 unhealthy container</button></span>
+								{:else if health.unhealthy.length}
+									<span class="reasons">
+										· {health.unhealthy.length} unhealthy containers:
+										{#each health.unhealthy as c, i (c.id)}{i ? ', ' : ''}<button class="sick" title="Show logs for {c.name}" onclick={() => (logsFor = c)}>{c.nickname || c.name}</button>{/each}
+									</span>
+								{/if}
 							</div>
 							<h2>{snapshot?.hostname ?? 'Server'}</h2>
 							<div class="facts">
@@ -224,14 +206,17 @@
 				<div class="panel {widthClass(item.width)}">
 					<div class="panel-title"><span class="pt"><Icon name="Container" size={14} /> Containers</span> <span>{containers.length} total</span></div>
 					<div class="counts">
-						<div><span class="status-dot good"></span><b>{containerCounts.running}</b> running</div>
-						<div><span class="status-dot"></span><b>{containerCounts.stopped}</b> stopped</div>
-						<div><span class="status-dot {containerCounts.unhealthy ? 'critical' : ''}"></span><b>{containerCounts.unhealthy}</b> unhealthy</div>
+						<div><span class="status-dot good"></span><b>{running}</b> running</div>
+						<div><span class="status-dot"></span><b>{stopped}</b> stopped</div>
+						<div><span class="status-dot {unhealthy.length ? 'critical' : ''}"></span><b>{unhealthy.length}</b> unhealthy</div>
+						{#each unhealthy as c (c.id)}
+							<button class="sick" title="Show logs for {c.name}" onclick={() => (logsFor = c)}>{c.nickname || c.name}: view logs</button>
+						{/each}
 					</div>
 					{#if containers.length}
 						<div class="stack" aria-hidden="true">
-							<span class="good" style="flex: {containerCounts.running}"></span>
-							<span style="flex: {containerCounts.stopped}"></span>
+							<span class="good" style="flex: {running}"></span>
+							<span style="flex: {stopped}"></span>
 						</div>
 					{/if}
 				</div>
@@ -261,6 +246,10 @@
 		{/each}
 	</div>
 </section>
+
+{#if logsFor}
+	<LogViewer title={logsFor.nickname || logsFor.name} socketUrl={api.containerLogsSocketUrl(logsFor.id)} onclose={() => (logsFor = null)} />
+{/if}
 
 <style>
 	.overview {
@@ -293,6 +282,20 @@
 		text-transform: none;
 		letter-spacing: normal;
 		color: var(--muted);
+	}
+	.sick {
+		padding: 0;
+		border: none;
+		background: none;
+		color: var(--warning);
+		font-size: inherit;
+		text-align: left;
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+	.sick:hover,
+	.sick:focus-visible {
+		color: var(--text);
 	}
 	h2 {
 		margin: 8px 0 8px;
@@ -333,9 +336,10 @@
 		color: var(--muted);
 	}
 	.v {
-		font-family: var(--font-display);
+		font-family: var(--font-number);
 		font-size: 22px;
-		font-weight: 800;
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
 	}
 	.v.small {
 		font-size: 16px;
@@ -344,29 +348,7 @@
 		font-size: 11px;
 		color: var(--muted);
 	}
-	.grid {
-		display: grid;
-		grid-template-columns: repeat(6, minmax(0, 1fr));
-		gap: 16px;
-	}
-	.span-full {
-		grid-column: span 6;
-	}
-	.span-half {
-		grid-column: span 3;
-	}
-	.span-third {
-		grid-column: span 2;
-	}
 	@media (max-width: 760px) {
-		.grid {
-			grid-template-columns: 1fr;
-		}
-		.span-full,
-		.span-half,
-		.span-third {
-			grid-column: 1 / -1;
-		}
 		.hero-stats {
 			grid-template-columns: repeat(2, auto);
 		}
@@ -421,7 +403,7 @@
 	}
 	.core-fill {
 		width: 100%;
-		background: var(--accent);
+		background: var(--success);
 		border-radius: 4px 4px 0 0;
 		transition: height 0.5s ease;
 	}
@@ -453,7 +435,7 @@
 	}
 	.bar-fill {
 		height: 100%;
-		background: var(--accent);
+		background: var(--success);
 		border-radius: 3px;
 		transition: width 0.4s ease;
 	}
@@ -476,7 +458,7 @@
 		color: var(--muted-strong);
 	}
 	.counts b {
-		font-family: var(--font-display);
+		font-family: var(--font-number);
 		font-size: 18px;
 		color: var(--text);
 	}

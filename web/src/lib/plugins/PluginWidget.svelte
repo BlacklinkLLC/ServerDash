@@ -86,22 +86,6 @@
 		gap: 10px;
 		min-width: 0;
 	}
-	.span-full {
-		grid-column: span 6;
-	}
-	.span-half {
-		grid-column: span 3;
-	}
-	.span-third {
-		grid-column: span 2;
-	}
-	@media (max-width: 760px) {
-		.span-full,
-		.span-half,
-		.span-third {
-			grid-column: 1 / -1;
-		}
-	}
 	header {
 		display: flex;
 		align-items: center;
@@ -163,6 +147,7 @@
 		font-size: 11px;
 	}
 	.stat .value {
+		font-family: var(--font-number);
 		font-size: 17px;
 		font-weight: 700;
 		overflow-wrap: anywhere;

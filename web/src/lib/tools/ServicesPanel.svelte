@@ -186,7 +186,7 @@
 		color: var(--text);
 	}
 	.chip b {
-		font-family: var(--font-display);
+		font-family: var(--font-number);
 		color: var(--text);
 	}
 	.toolbar {

@@ -31,6 +31,8 @@
 	--radius: 13px;
 	--font-display: 'Syne', system-ui, sans-serif;
 	--font-sans: 'Google Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+	/* Figures: Syne's wide digits are hard to read, so headings only. */
+	--font-number: var(--font-sans);
 	--font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
 }
 
@@ -128,6 +130,25 @@
 }
 :root[data-pattern='radiant'] body {
 	background-image: radial-gradient(70% 60% at 50% 0%, var(--accent-soft), transparent 70%);
+}
+
+/* Dashboard grid: six tracks, so half and third widths line up. On wide
+   screens a half becomes a third, which gives the dashboard a third column. */
+.widget-grid {
+	display: grid;
+	grid-template-columns: repeat(6, minmax(0, 1fr));
+	gap: 16px;
+}
+.widget-grid > .span-full { grid-column: span 6; }
+.widget-grid > .span-half { grid-column: span 3; }
+.widget-grid > .span-third { grid-column: span 2; }
+@media (min-width: 1600px) {
+	.widget-grid { grid-auto-flow: dense; }
+	.widget-grid > .span-half { grid-column: span 2; }
+}
+@media (max-width: 760px) {
+	.widget-grid { grid-template-columns: minmax(0, 1fr); }
+	.widget-grid > * { grid-column: 1 / -1 !important; }
 }
 
 /* Shared panel used by overview widgets and tools. */

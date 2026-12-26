@@ -31,9 +31,9 @@
 		color: var(--muted);
 	}
 	.value {
-		font-family: var(--font-display);
+		font-family: var(--font-number);
 		font-size: 22px;
-		font-weight: 800;
+		font-weight: 700;
 		color: var(--text);
 		font-variant-numeric: proportional-nums;
 	}

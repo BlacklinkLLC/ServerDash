@@ -273,7 +273,7 @@
 		</div>
 	</header>
 
-	<main>
+	<main class:wide={page === 'dashboard'}>
 		{#if targetNode}
 			<div class="remote-banner">
 				<Icon name="Connect" size={15} />
@@ -539,6 +539,11 @@
 		display: flex;
 		flex-direction: column;
 		gap: 24px;
+	}
+	@media (min-width: 1600px) {
+		main.wide {
+			max-width: 1760px;
+		}
 	}
 	.error {
 		color: var(--danger);

@@ -145,6 +145,10 @@ The refresh interval accepts fractions as small as `0.1` seconds. Unknown plugin
 
 The footer is deliberately excluded from customization. It always shows ServerDash by Blacklink Enterprise, the Blacklink wordmark, the Enterprise badge, the default support links, and the current-year copyright line. Settings that try to change or hide it are ignored.
 
+Each dashboard widget is full, half, or a third of the page wide. On screens 1600 pixels or wider, half-width widgets shrink to a third, so the dashboard gets a third column. Gauges and bars are green while healthy, amber past the warning threshold, and red past the critical one, whatever your accent color is.
+
+When a container fails its health check, click it in the health banner to open its logs.
+
 ## ServerDash Containers
 
 On native installs with Docker or Podman reachable locally, the **Containers** page adds a **Managed** tab. Managed containers are defined and stored in ServerDash's own SQLite database, so they survive ServerDash restarts and can be edited from the UI.
