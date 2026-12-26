@@ -20,6 +20,8 @@ const defaultWidths = {
 	cpuChart: 'half',
 	memChart: 'half',
 	netChart: 'full',
+	diskChart: 'half',
+	volumeChart: 'half',
 	cores: 'half',
 	disks: 'half',
 	containers: 'half',
@@ -36,7 +38,7 @@ export function mergeSettings(global, preferences = {}) {
 
 export function resolveWidgetLayout(settings, pluginWidgets = []) {
 	const catalog = settings?.widgetCatalog ?? [];
-	const builtins = ['health', 'gauges', 'cpuChart', 'memChart', 'netChart', 'cores', 'disks', 'containers', 'processes'];
+	const builtins = ['health', 'gauges', 'cpuChart', 'memChart', 'netChart', 'diskChart', 'volumeChart', 'cores', 'disks', 'containers', 'processes'];
 	const known = new Set([...builtins, ...catalog.map((item) => item.id)]);
 	if (Array.isArray(settings?.widgetLayout) && settings.widgetLayout.length) {
 		return settings.widgetLayout.filter((item) => known.has(item.id));

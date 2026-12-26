@@ -77,7 +77,7 @@ export const api = {
 	// --- System / runtime ---
 	system: () => request('/api/system'),
 	runtime: () => request('/api/runtime'),
-	systemHistory: () => request('/api/system/history'),
+	systemHistory: (range = '1h') => request(`/api/system/history?range=${range}`),
 	processes: (sort = 'cpu', limit = 0) => request(`/api/system/processes?sort=${sort}&limit=${limit}`),
 	signalProcess: (pid, signal) => post(`/api/system/processes/${pid}/signal`, { signal }),
 	ports: () => request('/api/system/ports'),

@@ -1,6 +1,7 @@
 <script>
 	import { onDestroy, onMount } from 'svelte';
 	import { api, setTargetNode } from './lib/api.js';
+	import { ranges } from './lib/charts/timeaxis.js';
 	import { applyAppearance, mergeSettings, resolveWidgetLayout } from './lib/preferences.js';
 	import SystemOverview from './lib/SystemOverview.svelte';
 	import ContainerList from './lib/ContainerList.svelte';
@@ -37,6 +38,30 @@
 	let snapshot = $state(null);
 	let containers = $state([]);
 	let metricsHistory = $state([]);
+	// Chart period, remembered per browser. Longer ranges are averages over
+	// minutes, so they're only refetched once a minute.
+	const savedRange = localStorage.getItem('serverdash-chart-range');
+	let chartRange = $state(ranges[savedRange] ? savedRange : '1h');
+	let historyAt = 0;
+
+	function loadHistory(force = false) {
+		if (!force && chartRange !== '1h' && Date.now() - historyAt < 60_000) return;
+		historyAt = Date.now();
+		const asked = chartRange;
+		const server = target;
+		api.systemHistory(asked)
+			.then((h) => {
+				// Ignore an answer for a range or server no longer on screen.
+				if (asked === chartRange && server === target) metricsHistory = h;
+			})
+			.catch(() => {});
+	}
+
+	function setChartRange(id) {
+		chartRange = id;
+		localStorage.setItem('serverdash-chart-range', id);
+		loadHistory(true);
+	}
 	let topProcesses = $state(null);
 	let host = $state(null);
 	let cluster = $state(null);
@@ -56,6 +81,7 @@
 		snapshot = null;
 		containers = [];
 		metricsHistory = [];
+		historyAt = 0;
 		topProcesses = null;
 		runtime = null;
 		host = null;
@@ -138,9 +164,7 @@
 		}
 		if (page === 'cluster' || !cluster) loadCluster();
 		if (page === 'dashboard') {
-			api.systemHistory()
-				.then((h) => (metricsHistory = h))
-				.catch(() => {});
+			loadHistory();
 			if (canOperate) {
 				api.processes('cpu', 6)
 					.then((p) => (topProcesses = p))
@@ -267,6 +291,8 @@
 					{snapshot}
 					{runtime}
 					history={metricsHistory}
+					range={chartRange}
+					onrange={setChartRange}
 					{containers}
 					processes={topProcesses}
 					settings={branding}

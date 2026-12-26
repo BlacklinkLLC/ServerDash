@@ -58,7 +58,8 @@
 	const catalogLabels = Object.fromEntries((branding?.widgetCatalog ?? []).map((item) => [item.id, item.label]));
 	const fallbackLabels = {
 		health: 'Health banner', gauges: 'Resource gauges', cpuChart: 'CPU history chart',
-		memChart: 'Memory history chart', netChart: 'Network throughput chart', cores: 'Per-core CPU bars',
+		memChart: 'Memory history chart', netChart: 'Network throughput chart',
+		diskChart: 'Disk activity chart', volumeChart: 'Disk space history chart', cores: 'Per-core CPU bars',
 		disks: 'Storage volumes', containers: 'Container summary', processes: 'Top processes',
 	};
 

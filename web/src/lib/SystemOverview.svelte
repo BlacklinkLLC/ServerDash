@@ -2,10 +2,11 @@
 	import Gauge from './charts/Gauge.svelte';
 	import Icon from './Icon.svelte';
 	import AreaChart from './charts/AreaChart.svelte';
+	import RangeSwitch from './charts/RangeSwitch.svelte';
 	import PluginWidget from './plugins/PluginWidget.svelte';
 	import { formatBytes, formatUptime, formatPercent, formatRate, statusFor, statusLabel } from './format.js';
 
-	let { snapshot, runtime, history = [], containers = [], processes = null, settings, widgetLayout = [], pluginWidgets = [], onnavigate } = $props();
+	let { snapshot, runtime, history = [], containers = [], processes = null, settings, widgetLayout = [], pluginWidgets = [], range = '1h', onrange, onnavigate } = $props();
 
 	let warn = $derived(settings?.warnThreshold ?? 75);
 	let crit = $derived(settings?.critThreshold ?? 90);
@@ -53,6 +54,16 @@
 		}
 		return { level, reasons };
 	});
+
+	// One line per volume, for the four fullest.
+	const volumeColors = ['var(--accent)', 'var(--blue)', 'var(--success)', 'var(--muted-strong)'];
+	let volumeSeries = $derived(
+		[...(snapshot?.disks ?? [])]
+			.sort((a, b) => b.usedPercent - a.usedPercent)
+			.slice(0, volumeColors.length)
+			.map((d, i) => ({ key: d.path, label: d.path, color: volumeColors[i] })),
+	);
+	let volumePoints = $derived(history.filter((p) => p.disks).map((p) => ({ at: p.at, ...p.disks })));
 
 	const pctFmt = (v) => `${v.toFixed(1)}%`;
 </script>
@@ -122,13 +133,13 @@
 				</div>
 			{:else if item.id === 'cpuChart'}
 				<div class="panel {widthClass(item.width)}">
-					<div class="panel-title"><span class="pt"><Icon name="CPU" size={14} /> CPU usage</span> <span>{formatPercent(snapshot?.cpuPercent)}</span></div>
-					<AreaChart points={history} series={[{ key: 'cpu', label: 'CPU', color: 'var(--accent)' }]} max={100} format={pctFmt} />
+					<div class="panel-title"><span class="pt"><Icon name="CPU" size={14} /> CPU usage</span> <span class="now">{formatPercent(snapshot?.cpuPercent)}</span> <RangeSwitch value={range} onchange={onrange} /></div>
+					<AreaChart {range} points={history} series={[{ key: 'cpu', label: 'CPU', color: 'var(--accent)' }]} max={100} format={pctFmt} />
 				</div>
 			{:else if item.id === 'memChart'}
 				<div class="panel {widthClass(item.width)}">
-					<div class="panel-title"><span class="pt"><Icon name="RAM" size={14} /> Memory usage</span> <span>{formatPercent(snapshot?.memUsedPercent)}</span></div>
-					<AreaChart points={history} series={[{ key: 'mem', label: 'Memory', color: 'var(--accent)' }]} max={100} format={pctFmt} />
+					<div class="panel-title"><span class="pt"><Icon name="RAM" size={14} /> Memory usage</span> <span class="now">{formatPercent(snapshot?.memUsedPercent)}</span> <RangeSwitch value={range} onchange={onrange} /></div>
+					<AreaChart {range} points={history} series={[{ key: 'mem', label: 'Memory', color: 'var(--accent)' }]} max={100} format={pctFmt} />
 				</div>
 			{:else if item.id === 'netChart'}
 				<div class="panel {widthClass(item.width)}">
@@ -138,8 +149,10 @@
 							<span><i style="background: var(--accent)"></i>Download {formatRate(latest?.rx ?? 0)}</span>
 							<span><i style="background: var(--blue)"></i>Upload {formatRate(latest?.tx ?? 0)}</span>
 						</span>
+						<RangeSwitch value={range} onchange={onrange} />
 					</div>
 					<AreaChart
+						{range}
 						points={history}
 						series={[
 							{ key: 'rx', label: 'Download', color: 'var(--accent)' },
@@ -148,6 +161,37 @@
 						format={formatRate}
 						height={140}
 					/>
+				</div>
+			{:else if item.id === 'diskChart'}
+				<div class="panel {widthClass(item.width)}">
+					<div class="panel-title">
+						<span class="pt"><Icon name="Folder" size={14} /> Disk activity</span>
+						<span class="legend">
+							<span><i style="background: var(--accent)"></i>Read {formatRate(latest?.read ?? 0)}</span>
+							<span><i style="background: var(--blue)"></i>Write {formatRate(latest?.write ?? 0)}</span>
+						</span>
+						<RangeSwitch value={range} onchange={onrange} />
+					</div>
+					<AreaChart
+						{range}
+						points={history}
+						series={[
+							{ key: 'read', label: 'Read', color: 'var(--accent)' },
+							{ key: 'write', label: 'Write', color: 'var(--blue)' },
+						]}
+						format={formatRate}
+					/>
+				</div>
+			{:else if item.id === 'volumeChart'}
+				<div class="panel {widthClass(item.width)}">
+					<div class="panel-title">
+						<span class="pt"><Icon name="Folder" size={14} /> Disk space</span>
+						<span class="legend">
+							{#each volumeSeries as s (s.key)}<span><i style="background: {s.color}"></i>{s.label}</span>{/each}
+						</span>
+						<RangeSwitch value={range} onchange={onrange} />
+					</div>
+					<AreaChart {range} points={volumePoints} series={volumeSeries} max={100} format={pctFmt} />
 				</div>
 			{:else if item.id === 'cores' && snapshot?.perCoreCpu?.length}
 				<div class="panel {widthClass(item.width)}">
@@ -338,8 +382,13 @@
 		gap: 7px;
 		color: var(--muted-strong);
 	}
+	.now {
+		margin-left: auto;
+	}
 	.legend {
 		display: flex;
+		flex-wrap: wrap;
+		margin-left: auto;
 		gap: 14px;
 		text-transform: none;
 		letter-spacing: normal;
