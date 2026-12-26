@@ -8,6 +8,7 @@
 	import JournalViewer from './tools/JournalViewer.svelte';
 	import FileBrowser from './tools/FileBrowser.svelte';
 	import TestRunnerPanel from './tools/TestRunnerPanel.svelte';
+	import BrowserPanel from './tools/BrowserPanel.svelte';
 
 	let { isAdmin, refreshSeconds = 5, host = null } = $props();
 
@@ -97,6 +98,7 @@
 			<button class:active={tab === 'files'} onclick={() => (tab = 'files')}><Icon name="Folder" size={14} /> Files</button>
 			<button class:active={tab === 'terminal'} onclick={() => (tab = 'terminal')}><Icon name="Terminal" size={14} /> Host shell</button>
 			<button class:active={tab === 'tests'} onclick={() => (tab = 'tests')}><Icon name="Code" size={14} /> Tests</button>
+			<button class:active={tab === 'browser'} onclick={() => (tab = 'browser')}><Icon name="Connect" size={14} /> Browser</button>
 		{/if}
 	</nav>
 
@@ -219,6 +221,12 @@
 			<TestRunnerPanel />
 		{:else}
 			<p class="muted">The test runner is available to administrators.</p>
+		{/if}
+	{:else if tab === 'browser'}
+		{#if isAdmin}
+			<BrowserPanel />
+		{:else}
+			<p class="muted">The browser is available to administrators.</p>
 		{/if}
 	{:else if tab === 'services' || tab === 'logs'}
 		{#if host && !host.systemd}

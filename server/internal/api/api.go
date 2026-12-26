@@ -98,6 +98,12 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/files", auth.RequireRole(s.handleFileList, store.RoleAdmin))
 	mux.HandleFunc("GET /api/files/content", auth.RequireRole(s.handleFileContent, store.RoleAdmin))
 	mux.HandleFunc("GET /api/host/terminal", auth.RequireRole(s.handleHostTerminal, store.RoleAdmin))
+	mux.HandleFunc("/api/browser/chromium", auth.RequireRole(s.handleChromiumBrowser, store.RoleAdmin))
+	// The proxy fallback (handleBrowserProxy, handleBrowserWebSocket and
+	// handleClearBrowserCookies) is deliberately not routed: it serves other
+	// sites' pages from ServerDash's own origin, so their scripts could call
+	// this API, including the host shell, with the admin's session. It needs
+	// a separate origin before it can be turned on.
 	// --- Host services / journal (native installs with systemd) ---
 	mux.HandleFunc("GET /api/services", auth.RequireRole(s.handleListServices, store.RoleAdmin, store.RoleOperator))
 	mux.HandleFunc("POST /api/services/{name}/{action}", auth.RequireRole(s.handleServiceAction, store.RoleAdmin))

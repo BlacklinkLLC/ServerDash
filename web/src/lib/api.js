@@ -52,6 +52,13 @@ function wsUrl(path) {
 	return `${proto}//${window.location.host}${route(path)}`;
 }
 
+function encodeBrowserTarget(url) {
+	const bytes = new TextEncoder().encode(url);
+	let binary = '';
+	for (const byte of bytes) binary += String.fromCharCode(byte);
+	return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
 export const api = {
 	// --- Auth / setup ---
 	setupStatus: () => request('/api/setup/status'),
@@ -80,6 +87,10 @@ export const api = {
 	fileContentUrl: (filePath, download = false) =>
 		route(`/api/files/content?path=${encodeURIComponent(filePath)}${download ? '&download=1' : ''}`),
 	hostTerminalSocketUrl: () => wsUrl('/api/host/terminal'),
+	browserProxyUrl: (url) => route(`/api/browser/proxy/${encodeBrowserTarget(url)}`),
+	browserWebSocketUrl: (url) => wsUrl(`/api/browser/ws/${encodeBrowserTarget(url)}`),
+	chromiumSocketUrl: () => wsUrl('/api/browser/chromium'),
+	clearBrowserCookies: () => del('/api/browser/cookies'),
 	services: () => request('/api/services'),
 	serviceAction: (name, action) => post(`/api/services/${encodeURIComponent(name)}/${action}`),
 	journal: (opts = {}) => {

@@ -23,6 +23,7 @@ The UI follows Blacklink's NOVA design system (dark, amber accent). The styles l
 - [Plugins](#plugins)
 - [Self-update](#self-update)
 - [Web terminal](#web-terminal)
+- [Web browser](#web-browser)
 - [Architecture](#architecture)
 - [Local development](#local-development)
 - [Roadmap](#roadmap)
@@ -111,7 +112,7 @@ Removing a node revokes its secret; it keeps running standalone until it joins a
 - Process manager: search, sort, and stop or kill processes (admin)
 - Listening ports and network interfaces
 - systemd services and the system journal (native installs)
-- Admin-only filesystem browser, host PTY terminal, and saved-test runner
+- Admin-only filesystem browser, host PTY terminal, saved-test runner, and a Chromium-powered remote browser with live screencast
 
 **Containers and pods**
 - One **Containers** page that switches between Docker/Podman and Kubernetes, with the choice remembered in the browser
@@ -243,6 +244,22 @@ Your data is unaffected either way. See [Data persistence](#data-persistence).
 ## Web terminal
 
 Admins see a **Terminal** button on every running container in the Containers page. It opens an interactive shell in the browser: xterm.js talking to the Engine API's exec/attach endpoints over WebSocket, with full PTY resize support. It tries `bash` first and falls back to `sh` for minimal images. It works with Podman containers unmodified, because it uses the same Engine API client as every other container control.
+
+## Web browser
+
+Tools → **Browser** is an admin-only remote browser. It launches a real headless Chromium session on the ServerDash host, streams JPEG screencast frames into the dashboard, and forwards clicks, scrolling, and keyboard input back to Chromium. Because it is Chromium, client-side routing, CORS, cookies, media, and complex pages such as YouTube behave like a normal browser instead of a rewritten proxy page. **Open tab** launches the live URL in your own browser, and **Fullscreen** expands the remote display.
+
+The Chromium runtime is installed separately from the dashboard:
+
+```sh
+npm install --prefix ~/.local/lib/serverdash-chromium playwright
+PLAYWRIGHT_BROWSERS_PATH=~/.local/lib/serverdash-chromium/browsers \
+  ~/.local/lib/serverdash-chromium/node_modules/.bin/playwright install chromium
+```
+
+`SERVERDASH_CHROMIUM_RUNTIME` points ServerDash at that directory; `SERVERDASH_PLAYWRIGHT_MODULE` and `PLAYWRIGHT_BROWSERS_PATH` override the module and browser paths individually.
+
+The lightweight proxy fallback is turned off. It would serve other sites' pages from ServerDash's own address, where their scripts could act with your admin session.
 
 ## Architecture
 
