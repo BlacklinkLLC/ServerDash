@@ -8,6 +8,7 @@ import (
 	"context"
 	"log"
 	"net/http"
+	"net/netip"
 	"path/filepath"
 	"time"
 	_ "time/tzdata" // embeds the IANA zone database in the binary: the Alpine base image doesn't ship it, and without this, a workflow's "CRON_TZ=America/Chicago ..." trigger silently fails to register
@@ -60,6 +61,7 @@ func main() {
 
 	runner := automation.NewRunner(db, dockerClient, cfg.ComposeCmd, cfg.HostRoot)
 	runner.SetPlugins(pluginManager)
+	runner.SetAudit(db.RecordAudit)
 	runner.Start(context.Background())
 	defer runner.Stop()
 
@@ -73,6 +75,16 @@ func main() {
 	agent := cluster.NewAgent(db, func(ctx context.Context) cluster.Status { return srv.CollectStatus(ctx) })
 	srv = api.New(cfg, dockerClient, db, kubeClient, runner, sampler, agent, pluginManager)
 	srv.SetHistory(recorder)
+	go srv.PruneAuditLog(cfg.AuditDays)
+	trusted, err := api.ParseTrustedProxies(cfg.TrustedProxies)
+	if err != nil {
+		log.Printf("serverdash: ignoring SERVERDASH_TRUSTED_PROXIES: %v", err)
+	}
+	if cfg.WebDir == "" {
+		// The container's own Node server sits in front, on loopback.
+		trusted = append(trusted, netip.MustParsePrefix("127.0.0.0/8"), netip.MustParsePrefix("::1/128"))
+	}
+	srv.SetTrustedProxies(trusted)
 	if box, err := secrets.Open(filepath.Join(cfg.DataDir, "secret.key")); err != nil {
 		log.Printf("serverdash: email alerts are unavailable: %v", err)
 	} else {

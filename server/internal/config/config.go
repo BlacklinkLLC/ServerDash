@@ -61,6 +61,11 @@ type Config struct {
 	HistoryDetailedDays int
 	HistoryHourlyDays   int
 
+	// AuditDays is how long audit log entries are kept.
+	AuditDays int
+	// TrustedProxies lists proxies whose X-Forwarded-For header is believed.
+	TrustedProxies string
+
 	// Single sign-on. Each part is off unless its settings are filled in.
 	OIDCIssuer, OIDCClientID, OIDCClientSecret string
 	OIDCRedirectURL, OIDCName                  string
@@ -86,6 +91,9 @@ func Load() Config {
 
 		HistoryDetailedDays: getEnvInt("SERVERDASH_HISTORY_DETAILED_DAYS", 7, 1, 90),
 		HistoryHourlyDays:   getEnvInt("SERVERDASH_HISTORY_HOURLY_DAYS", 90, 1, 3650),
+
+		AuditDays:      getEnvInt("SERVERDASH_AUDIT_DAYS", 365, 30, 3650),
+		TrustedProxies: getEnv("SERVERDASH_TRUSTED_PROXIES", ""),
 
 		OIDCIssuer:       getEnv("SERVERDASH_OIDC_ISSUER", ""),
 		OIDCClientID:     getEnv("SERVERDASH_OIDC_CLIENT_ID", ""),

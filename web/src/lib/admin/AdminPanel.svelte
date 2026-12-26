@@ -2,6 +2,7 @@
 	import UsersTab from './UsersTab.svelte';
 	import AppearanceTab from './AppearanceTab.svelte';
 	import AlertsTab from './AlertsTab.svelte';
+	import AuditTab from './AuditTab.svelte';
 	import UpdatesTab from './UpdatesTab.svelte';
 
 	let { currentUserId, branding, onbrandingchange } = $props();
@@ -15,6 +16,7 @@
 		<button class:active={tab === 'users'} onclick={() => (tab = 'users')}>Users</button>
 		<button class:active={tab === 'appearance'} onclick={() => (tab = 'appearance')}>Appearance</button>
 		<button class:active={tab === 'alerts'} onclick={() => (tab = 'alerts')}>Alerts</button>
+		<button class:active={tab === 'audit'} onclick={() => (tab = 'audit')}>Audit log</button>
 		<button class:active={tab === 'updates'} onclick={() => (tab = 'updates')}>Updates</button>
 	</nav>
 
@@ -24,6 +26,8 @@
 		<AppearanceTab {branding} {onbrandingchange} />
 	{:else if tab === 'alerts'}
 		<AlertsTab />
+	{:else if tab === 'audit'}
+		<AuditTab />
 	{:else if tab === 'updates'}
 		<UpdatesTab />
 	{/if}

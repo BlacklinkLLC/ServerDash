@@ -32,6 +32,9 @@ services:
       # How many days of metrics history to keep: detailed, then hourly.
       SERVERDASH_HISTORY_DETAILED_DAYS: "${SERVERDASH_HISTORY_DETAILED_DAYS:-7}"
       SERVERDASH_HISTORY_HOURLY_DAYS: "${SERVERDASH_HISTORY_HOURLY_DAYS:-90}"
+      # Audit log: days to keep, and proxies whose X-Forwarded-For to believe.
+      SERVERDASH_AUDIT_DAYS: "${SERVERDASH_AUDIT_DAYS:-365}"
+      SERVERDASH_TRUSTED_PROXIES: "${SERVERDASH_TRUSTED_PROXIES:-}"
       # Single sign-on (optional); see "Single sign-on" in the README.
       SERVERDASH_OIDC_ISSUER: "${SERVERDASH_OIDC_ISSUER:-}"
       SERVERDASH_OIDC_CLIENT_ID: "${SERVERDASH_OIDC_CLIENT_ID:-}"

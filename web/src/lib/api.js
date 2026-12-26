@@ -73,6 +73,10 @@ export const api = {
 	approveIdentity: (id, choice) => post(`/api/identities/${id}/approve`, choice),
 	deleteIdentity: (id) => del(`/api/identities/${id}`),
 
+	// --- Audit log (admin) ---
+	audit: (filters) => request(`/api/audit?${new URLSearchParams(filters)}`),
+	auditExportUrl: (filters, format) => `/api/audit/export?${new URLSearchParams({ ...filters, format })}`,
+
 	// --- Email alerts (admin) ---
 	alerts: () => request('/api/alerts'),
 	updateAlerts: (settings) => put('/api/alerts', settings),

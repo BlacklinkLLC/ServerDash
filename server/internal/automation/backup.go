@@ -40,8 +40,10 @@ func (r *Runner) runBackup(ctx context.Context, cfg backupConfig) {
 	for _, src := range cfg.SourcePaths {
 		if err := backupOne(ctx, src, cfg.DestDir); err != nil {
 			log.Printf("automation: backup of %s failed: %v", src, err)
+			r.record("automation.backup", src, "on schedule", false)
 			continue
 		}
+		r.record("automation.backup", src, "on schedule", true)
 		if err := pruneOldBackups(cfg.DestDir, backupPrefix(src), retain); err != nil {
 			log.Printf("automation: backup retention cleanup for %s failed: %v", src, err)
 		}

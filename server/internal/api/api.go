@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"net/netip"
+	"sync"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -34,9 +36,14 @@ type Server struct {
 	alerts     *alerts.Manager
 	oidc       *sso.OIDC   // nil when not set up
 	access     *sso.Access // nil when off
-	agent      *cluster.Agent
-	plugins    *plugins.Manager
-	upgrader   websocket.Upgrader
+
+	routes         *auditedMux
+	anon           anonLimit
+	accessSeen     sync.Map // identity -> when its sign-in was last logged
+	trustedProxies []netip.Prefix
+	agent          *cluster.Agent
+	plugins        *plugins.Manager
+	upgrader       websocket.Upgrader
 }
 
 func New(cfg config.Config, docker *containers.Client, st *store.Store, kube *kubernetes.Client, runner *automation.Runner, sampler *system.Sampler, agent *cluster.Agent, pm *plugins.Manager) *Server {
@@ -58,6 +65,9 @@ func New(cfg config.Config, docker *containers.Client, st *store.Store, kube *ku
 
 // SetHistory lets the API serve saved metrics as well as the last hour.
 func (s *Server) SetHistory(h *history.Recorder) { s.history = h }
+
+// SetTrustedProxies names the proxies whose X-Forwarded-For is believed.
+func (s *Server) SetTrustedProxies(p []netip.Prefix) { s.trustedProxies = p }
 
 func (s *Server) SetSSO(o *sso.OIDC, a *sso.Access) { s.oidc, s.access = o, a }
 
@@ -87,7 +97,8 @@ var publicPaths = map[string]bool{
 }
 
 func (s *Server) Routes() http.Handler {
-	mux := http.NewServeMux()
+	mux := &auditedMux{ServeMux: http.NewServeMux(), s: s}
+	s.routes = mux
 
 	mux.HandleFunc("GET /api/health", s.handleHealth)
 
@@ -237,6 +248,10 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/settings/logo", auth.RequireRole(s.handleUploadLogo, store.RoleAdmin))
 	mux.HandleFunc("DELETE /api/settings/logo", auth.RequireRole(s.handleDeleteLogo, store.RoleAdmin))
 	mux.HandleFunc("GET /api/branding/logo", s.handleServeLogo)
+
+	// --- Audit log (admin): reading only, there is no way to change it ---
+	mux.HandleFunc("GET /api/audit", auth.RequireRole(s.handleListAudit, store.RoleAdmin))
+	mux.HandleFunc("GET /api/audit/export", auth.RequireRole(s.handleExportAudit, store.RoleAdmin))
 
 	// --- Email alerts (admin) ---
 	mux.HandleFunc("GET /api/alerts", auth.RequireRole(s.handleGetAlerts, store.RoleAdmin))

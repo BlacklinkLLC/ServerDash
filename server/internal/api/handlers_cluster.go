@@ -377,6 +377,8 @@ func (s *Server) handleClusterProxy(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadGateway, fmt.Errorf("couldn't reach %s at %s: %v", node.Name, node.URL, err))
 		},
 	}
+	w, done := s.auditProxy(w, r, node.Name, path)
+	defer done()
 	proxy.ServeHTTP(w, r)
 }
 

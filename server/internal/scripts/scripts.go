@@ -49,11 +49,12 @@ func RunInDir(ctx context.Context, dir, content string) (exitCode int, output st
 }
 
 // RunAndRecord executes a stored script and persists the result as a
-// script_runs row, for the run-history view in the admin panel.
-func RunAndRecord(ctx context.Context, st *store.Store, script store.Script, triggeredBy string) error {
+// script_runs row, for the run-history view in the admin panel. The error is
+// about recording it; a script that fails returns a non-zero exit code.
+func RunAndRecord(ctx context.Context, st *store.Store, script store.Script, triggeredBy string) (exitCode int, err error) {
 	runID, err := st.StartScriptRun(ctx, script.ID, triggeredBy)
 	if err != nil {
-		return fmt.Errorf("record script run start: %w", err)
+		return -1, fmt.Errorf("record script run start: %w", err)
 	}
 
 	exitCode, output, err := Run(ctx, script.Content)
@@ -62,5 +63,5 @@ func RunAndRecord(ctx context.Context, st *store.Store, script store.Script, tri
 		exitCode = -1
 	}
 
-	return st.FinishScriptRun(ctx, runID, exitCode, output)
+	return exitCode, st.FinishScriptRun(ctx, runID, exitCode, output)
 }

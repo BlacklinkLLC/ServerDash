@@ -7,7 +7,6 @@ import (
 	"io"
 	"net/http"
 	"strconv"
-	"strings"
 
 	"serverdash/internal/auth"
 	"serverdash/internal/cluster"
@@ -289,6 +288,7 @@ func (s *Server) handleWorkflowHook(w http.ResponseWriter, r *http.Request) {
 		if t.Type != workflow.TriggerWebhook || !cluster.SecretsEqual(t.Token, token) {
 			continue
 		}
+		auditOf(r).Target = wf.Name
 		if !wf.Enabled {
 			writeError(w, http.StatusConflict, errors.New("this workflow is disabled"))
 			return
@@ -297,23 +297,11 @@ func (s *Server) handleWorkflowHook(w http.ResponseWriter, r *http.Request) {
 		wf := wf
 		go s.automation.RunWorkflowWith(context.Background(), wf, workflow.Context{
 			Trigger: "webhook",
-			Event:   "webhook from " + clientIP(r),
+			Event:   "webhook from " + s.clientIP(r),
 			Payload: string(body),
 		})
 		writeJSON(w, http.StatusAccepted, map[string]string{"status": "started", "workflow": wf.Name})
 		return
 	}
 	writeError(w, http.StatusNotFound, errors.New("no workflow uses this webhook"))
-}
-
-func clientIP(r *http.Request) string {
-	if f := r.Header.Get("X-Forwarded-For"); f != "" {
-		ip, _, _ := strings.Cut(f, ",")
-		return strings.TrimSpace(ip)
-	}
-	host := r.RemoteAddr
-	if i := strings.LastIndex(host, ":"); i > 0 {
-		host = host[:i]
-	}
-	return host
 }

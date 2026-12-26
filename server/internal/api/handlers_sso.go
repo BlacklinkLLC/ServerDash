@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"time"
@@ -76,6 +77,8 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 	if c, err := r.Cookie(flowCookie); err == nil {
 		flow, ok = sso.DecodeFlow(c.Value)
 	}
+	entry := auditOf(r)
+	entry.Detail, entry.Result = "OIDC", store.AuditFailed
 	s.setFlowCookie(w, r, "", -1) // each attempt can be used once
 	if !ok {
 		signInPage(w, r, "expired")
@@ -98,7 +101,9 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user, err := s.userForIdentity(r.Context(), id)
+	entry.Target = id.Label()
 	if errors.Is(err, store.ErrNotFound) {
+		entry.Result, entry.Detail = store.AuditDenied, "OIDC, waiting for approval"
 		signInPage(w, r, "pending")
 		return
 	}
@@ -111,6 +116,7 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 		signInPage(w, r, "failed")
 		return
 	}
+	entry.User, entry.Role, entry.Result = user.Username, string(user.Role), store.AuditSuccess
 	auth.SetSessionCookie(w, r, sess)
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
@@ -143,7 +149,29 @@ func (s *Server) accessUser(r *http.Request) (store.User, bool) {
 		return store.User{}, false
 	}
 	user, err := s.userForIdentity(r.Context(), id)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		log.Printf("sso: %v", err)
+		return store.User{}, false
+	}
+	s.auditAccess(r, id, user, err == nil)
 	return user, err == nil
+}
+
+// auditAccess logs an Access sign-in. Access vouches for every request, so
+// there's no single moment of signing in: the first request in 12 hours is
+// the closest thing.
+func (s *Server) auditAccess(r *http.Request, id sso.Identity, user store.User, ok bool) {
+	key := fmt.Sprint(id.Issuer, " ", id.Subject, " ", ok)
+	now := time.Now()
+	if last, seen := s.accessSeen.Load(key); seen && now.Sub(last.(time.Time)) < 12*time.Hour {
+		return
+	}
+	s.accessSeen.Store(key, now)
+	e := store.AuditEntry{Action: "auth.login", Target: id.Label(), IP: s.clientIP(r), Result: store.AuditDenied, Detail: "Cloudflare Access, waiting for approval"}
+	if ok {
+		e.User, e.Role, e.Result, e.Detail = user.Username, string(user.Role), store.AuditSuccess, "Cloudflare Access"
+	}
+	s.audit(e)
 }
 
 // --- Managing linked accounts (admin) ---

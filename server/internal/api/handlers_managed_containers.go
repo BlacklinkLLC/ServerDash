@@ -380,6 +380,7 @@ func (s *Server) handleAdoptManagedContainer(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	spec := specFromDetail(detail)
+	auditOf(r).Target = spec.Name
 	if _, err := validateContainerSpec(spec); err != nil {
 		writeError(w, http.StatusBadRequest, err)
 		return

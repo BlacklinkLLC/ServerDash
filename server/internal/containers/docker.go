@@ -162,6 +162,15 @@ func (c *Client) Inspect(ctx context.Context, id string) (ContainerDetail, error
 	return detail, nil
 }
 
+// Name returns the container's name, without the leading slash.
+func (c *Client) Name(ctx context.Context, id string) (string, error) {
+	raw, err := c.cli.ContainerInspect(ctx, id)
+	if err != nil {
+		return "", fmt.Errorf("inspect container %s: %w", id, err)
+	}
+	return strings.TrimPrefix(raw.Name, "/"), nil
+}
+
 // OOMKilled reports whether the kernel killed the container for running out
 // of memory, which its exit code alone can't tell from a forced stop.
 func (c *Client) OOMKilled(ctx context.Context, id string) (bool, error) {

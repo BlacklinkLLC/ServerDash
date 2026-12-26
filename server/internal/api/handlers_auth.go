@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strings"
@@ -67,6 +68,7 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
+	auditOf(r).User, auditOf(r).Role = user.Username, string(user.Role)
 	auth.SetSessionCookie(w, r, sess)
 	writeJSON(w, http.StatusCreated, userResponse(user))
 }
@@ -79,10 +81,20 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	user, err := s.store.VerifyPassword(r.Context(), req.Username, req.Password)
+	entry := auditOf(r)
+	entry.Detail = "password"
 	if err != nil {
+		// People sometimes type their password in the username box, so a
+		// name is only recorded if it belongs to an account.
+		entry.Target = "unknown username"
+		if s.usernameExists(r.Context(), req.Username) {
+			entry.Target = req.Username
+		}
 		writeError(w, http.StatusUnauthorized, errInvalidCredentials)
 		return
 	}
+
+	entry.User, entry.Role = user.Username, string(user.Role)
 
 	sess, err := s.store.CreateSession(r.Context(), user.ID)
 	if err != nil {
@@ -93,13 +105,29 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, userResponse(user))
 }
 
+func (s *Server) usernameExists(ctx context.Context, name string) bool {
+	users, _ := s.store.ListUsers(ctx)
+	for _, u := range users {
+		if u.Username == name {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	if cookie, err := r.Cookie(auth.CookieName); err == nil {
+		if user, err := s.store.UserBySession(r.Context(), cookie.Value); err == nil {
+			auditOf(r).User, auditOf(r).Role = user.Username, string(user.Role)
+		}
 		_ = s.store.DeleteSession(r.Context(), cookie.Value)
 	}
 	auth.ClearSessionCookie(w, r)
 	out := map[string]string{"status": "ok"}
-	if _, ok := s.accessUser(r); ok {
+	if user, ok := s.accessUser(r); ok {
+		if auditOf(r).User == "" {
+			auditOf(r).User, auditOf(r).Role = user.Username, string(user.Role)
+		}
 		// Otherwise Access would sign them straight back in.
 		out["redirect"] = sso.AccessLogoutPath
 	}

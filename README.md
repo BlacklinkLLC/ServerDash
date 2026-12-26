@@ -22,6 +22,7 @@ The UI follows Blacklink's NOVA design system (dark, amber accent). The styles l
 - [Data persistence](#data-persistence)
 - [Metrics history](#metrics-history)
 - [Email alerts](#email-alerts)
+- [Audit log](#audit-log)
 - [Workflows](#workflows)
 - [Plugins](#plugins)
 - [Self-update](#self-update)
@@ -248,6 +249,17 @@ The API key and SMTP password are encrypted in the database and never shown agai
 
 A container that exits with an error while ServerDash itself is stopped isn't reported.
 
+## Audit log
+
+**Admin → Audit log** shows who did what, to what, when, from which address, and whether it worked. It covers sign-ins, container and image actions, shell and browser sessions (opened and closed), scripts, workflows and other automations (including ones that run by themselves), users, plugins, the cluster, and settings changes. You can filter it and export the result as CSV or JSON.
+
+- **It can't be edited.** There's no way to change or delete entries in the dashboard, and the database refuses to change them or delete recent ones. Someone with root on the server can still alter the database file, so export or back it up elsewhere if you need proof against that.
+- **It never holds secrets.** Passwords, keys, tokens, script contents and environment variables aren't recorded. Neither is what's typed in a shell. A failed sign-in only shows the username if that account exists, in case someone typed a password there.
+- **Entries are kept for a year.** Change that with `SERVERDASH_AUDIT_DAYS` (at least 30).
+- **Behind a reverse proxy or tunnel,** set `SERVERDASH_TRUSTED_PROXIES` to its address, or the log shows the proxy instead of the visitor. Only list proxies you control: anyone else could fake the address.
+
+Actions on another server in a cluster are recorded on both: here with your name, and there as `primary/<your name>`.
+
 ## Workflows
 
 Admins get an **Automations** tab with four sections: Workflows, Activity (a feed of recent runs across all workflows), Scripts, and Built-in rules.
@@ -399,7 +411,7 @@ Everything above is implemented. What follows is planned and **not built yet**.
 - Blacklink Auth integration and 2FA
 - An admin/developer/operator role model
 - API keys, session management, automatic session expiration, and login history
-- Audit logs, IP allow/deny lists, and secrets management
+- IP allow/deny lists and secrets management
 - Confirmation prompts for destructive actions
 
 ### Monitoring and alerts

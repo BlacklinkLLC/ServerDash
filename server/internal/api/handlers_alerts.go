@@ -37,6 +37,11 @@ func (s *Server) handleUpdateAlerts(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
+	for name, v := range map[string]*string{"Resend key": req.ResendKey, "SMTP password": req.SMTPPassword} {
+		if v != nil {
+			auditOf(r).Detail += ", " + name + " changed" // never the value
+		}
+	}
 	if err := s.alerts.Save(r.Context(), req.Settings, req.Secrets); err != nil {
 		writeError(w, http.StatusBadRequest, err)
 		return

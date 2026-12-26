@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strconv"
 
@@ -168,9 +169,14 @@ func (s *Server) handleRunScript(w http.ResponseWriter, r *http.Request) {
 	// that are expected to run in seconds, not minutes. Uses a background
 	// context (not r.Context()) so closing the browser tab doesn't kill a
 	// script that's still running server-side.
-	if err := scripts.RunAndRecord(context.Background(), s.store, sc, "manual"); err != nil {
+	code, err := scripts.RunAndRecord(context.Background(), s.store, sc, "manual")
+	if err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
+	}
+	auditOf(r).Detail = fmt.Sprintf("exit code %d", code)
+	if code != 0 {
+		auditOf(r).Result = store.AuditFailed
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }

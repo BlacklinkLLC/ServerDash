@@ -180,6 +180,27 @@ CREATE TABLE IF NOT EXISTS alerts (
 	last_emailed INTEGER NOT NULL DEFAULT 0
 );
 
+-- Audit log. The triggers make it append-only for everything that goes
+-- through this database, bugs included; only entries old enough for the
+-- shortest allowed retention (30 days) can be removed.
+CREATE TABLE IF NOT EXISTS audit_log (
+	id     INTEGER PRIMARY KEY AUTOINCREMENT,
+	at     INTEGER NOT NULL,
+	user   TEXT NOT NULL DEFAULT '',
+	role   TEXT NOT NULL DEFAULT '',
+	action TEXT NOT NULL,
+	target TEXT NOT NULL DEFAULT '',
+	result TEXT NOT NULL,
+	ip     TEXT NOT NULL DEFAULT '',
+	detail TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS audit_log_at ON audit_log (at);
+CREATE TRIGGER IF NOT EXISTS audit_log_no_update BEFORE UPDATE ON audit_log
+BEGIN SELECT RAISE(ABORT, 'the audit log cannot be changed'); END;
+CREATE TRIGGER IF NOT EXISTS audit_log_no_delete BEFORE DELETE ON audit_log
+WHEN OLD.at > CAST(strftime('%s', 'now') AS INTEGER) - 29 * 86400
+BEGIN SELECT RAISE(ABORT, 'recent audit log entries cannot be deleted'); END;
+
 CREATE TABLE IF NOT EXISTS email_queue (
 	id         TEXT PRIMARY KEY,
 	subject    TEXT NOT NULL,

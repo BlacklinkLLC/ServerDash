@@ -6,6 +6,7 @@ package automation
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log"
 	"sync"
 	"time"
@@ -34,6 +35,23 @@ type Runner struct {
 	running map[int64]bool
 
 	events *eventWatcher
+
+	audit func(store.AuditEntry)
+}
+
+// SetAudit records what runs on its own, or finishes after the request that
+// started it. Call it before Start.
+func (r *Runner) SetAudit(f func(store.AuditEntry)) { r.audit = f }
+
+func (r *Runner) record(action, target, detail string, ok bool) {
+	if r.audit == nil {
+		return
+	}
+	e := store.AuditEntry{User: "ServerDash", Action: action, Target: target, Detail: detail, Result: store.AuditSuccess}
+	if !ok {
+		e.Result = store.AuditFailed
+	}
+	r.audit(e)
 }
 
 func NewRunner(st *store.Store, docker *containers.Client, composeCmd []string, hostRoot string) *Runner {
@@ -120,9 +138,11 @@ func (r *Runner) Reload(ctx context.Context) error {
 		}
 		sc := sc
 		if _, err := newCron.AddFunc(sc.Schedule, func() {
-			if err := scripts.RunAndRecord(context.Background(), r.store, sc, "schedule"); err != nil {
+			code, err := scripts.RunAndRecord(context.Background(), r.store, sc, "schedule")
+			if err != nil {
 				log.Printf("automation: script %q run failed: %v", sc.Name, err)
 			}
+			r.record("script.run", sc.Name, fmt.Sprintf("on schedule, exit code %d", code), err == nil && code == 0)
 		}); err != nil {
 			log.Printf("automation: bad schedule %q for script %q: %v", sc.Schedule, sc.Name, err)
 		}
@@ -197,10 +217,12 @@ func (r *Runner) RunWorkflowWith(ctx context.Context, wf store.Workflow, rc work
 	blocks, err := workflow.ParseBlocks(wf.Blocks)
 	if err != nil {
 		_ = r.store.FinishWorkflowRun(ctx, runID, false, err.Error())
+		r.record("workflow.finish", wf.Name, "trigger: "+triggeredBy, false)
 		return true
 	}
 
 	logText, ok := r.executor.Run(ctx, blocks, rc)
+	r.record("workflow.finish", wf.Name, "trigger: "+triggeredBy, ok)
 	if err := r.store.FinishWorkflowRun(ctx, runID, ok, logText); err != nil {
 		log.Printf("automation: record workflow run finish for %q: %v", wf.Name, err)
 	}
@@ -244,14 +266,17 @@ func (r *Runner) restartUnhealthy(ctx context.Context) {
 			continue
 		}
 		log.Printf("automation: restarting unhealthy container %s (%s)", c.Name, c.ID[:12])
-		if err := r.docker.Restart(ctx, c.ID); err != nil {
+		err := r.docker.Restart(ctx, c.ID)
+		if err != nil {
 			log.Printf("automation: restart of %s failed: %v", c.Name, err)
 		}
+		r.record("container.restart", c.Name, "automatic, because it was unhealthy", err == nil)
 	}
 }
 
 func (r *Runner) runPrune(ctx context.Context) {
 	report, err := r.docker.Prune(ctx)
+	r.record("automation.prune", "", "on schedule", err == nil)
 	if err != nil {
 		log.Printf("automation: prune failed: %v", err)
 		return

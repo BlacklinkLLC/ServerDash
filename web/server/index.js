@@ -19,12 +19,21 @@ const app = express();
 // path identical on both the normal HTTP request path and the raw
 // 'upgrade' event path used for the log-stream WebSocket below, which
 // bypasses Express's router entirely.
+
+// Adds the address this connection came from, so the audit log can show it.
+function forwardedFor(proxyReq, req) {
+	const earlier = req.headers['x-forwarded-for'];
+	const peer = req.socket.remoteAddress;
+	if (peer) proxyReq.setHeader('X-Forwarded-For', earlier ? `${earlier}, ${peer}` : peer);
+}
+
 const apiProxy = createProxyMiddleware({
 	pathFilter: '/api',
 	target: apiUrl,
 	// Host is left as the browser sent it: the API compares it with Origin.
 	changeOrigin: false,
 	ws: true,
+	on: { proxyReq: forwardedFor, proxyReqWs: forwardedFor },
 });
 
 app.use(apiProxy);
