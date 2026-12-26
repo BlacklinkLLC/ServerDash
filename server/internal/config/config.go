@@ -2,8 +2,10 @@
 package config
 
 import (
+	"log"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -54,6 +56,10 @@ type Config struct {
 	// PluginsDir holds the plugins that ship with ServerDash. Plugins an
 	// admin adds go in DataDir/plugins instead.
 	PluginsDir string
+	// HistoryDetailedDays and HistoryHourlyDays are how long metrics history
+	// is kept: every sample, and then only hourly averages.
+	HistoryDetailedDays int
+	HistoryHourlyDays   int
 }
 
 func Load() Config {
@@ -72,6 +78,9 @@ func Load() Config {
 		UpdateCmd:  strings.Fields(getEnv("SERVERDASH_UPDATE_CMD", "")),
 		SetupCode:  strings.TrimSpace(getEnv("SERVERDASH_SETUP_CODE", "")),
 		PluginsDir: getEnv("SERVERDASH_PLUGINS_DIR", defaultPluginsDir()),
+
+		HistoryDetailedDays: getEnvInt("SERVERDASH_HISTORY_DETAILED_DAYS", 7, 1, 90),
+		HistoryHourlyDays:   getEnvInt("SERVERDASH_HISTORY_HOURLY_DAYS", 90, 1, 3650),
 	}
 }
 
@@ -116,6 +125,21 @@ func getEnv(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// getEnvInt falls back, with a log line, when the value isn't a whole number
+// between lo and hi: a typo shouldn't stop the dashboard from starting.
+func getEnvInt(key string, fallback, lo, hi int) int {
+	v := getEnv(key, "")
+	if v == "" {
+		return fallback
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(v))
+	if err != nil || n < lo || n > hi {
+		log.Printf("config: %s must be a whole number from %d to %d; using %d", key, lo, hi, fallback)
+		return fallback
+	}
+	return n
 }
 
 // defaultPluginsDir finds the bundled plugins: /app/plugins in the

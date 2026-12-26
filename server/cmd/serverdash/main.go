@@ -17,6 +17,7 @@ import (
 	"serverdash/internal/cluster"
 	"serverdash/internal/config"
 	"serverdash/internal/containers"
+	"serverdash/internal/history"
 	"serverdash/internal/kubernetes"
 	"serverdash/internal/plugins"
 	"serverdash/internal/store"
@@ -60,12 +61,15 @@ func main() {
 	defer runner.Stop()
 
 	// 5s samples × 720 = one hour of chart history for the overview.
-	sampler := system.NewSampler(5*time.Second, 720)
+	sampler := system.NewSampler(5*time.Second, 720, cfg.HostRoot)
 	sampler.Start(context.Background())
+	recorder := history.NewRecorder(db, sampler, cfg.HistoryDetailedDays, cfg.HistoryHourlyDays)
+	recorder.Start(context.Background())
 
 	var srv *api.Server
 	agent := cluster.NewAgent(db, func(ctx context.Context) cluster.Status { return srv.CollectStatus(ctx) })
 	srv = api.New(cfg, dockerClient, db, kubeClient, runner, sampler, agent, pluginManager)
+	srv.SetHistory(recorder)
 	// Started only once srv exists: the first heartbeat runs immediately
 	// and calls back into it for this server's status.
 	agent.Start(context.Background())

@@ -69,12 +69,7 @@ func Collect(hostRoot string) (Snapshot, error) {
 		snap.BootTime = hi.BootTime
 	}
 
-	if pct, err := cpu.Percent(0, false); err == nil && len(pct) > 0 {
-		snap.CPUPercent = pct[0]
-	}
-	if per, err := cpu.Percent(0, true); err == nil {
-		snap.PerCoreCPU = per
-	}
+	snap.CPUPercent, snap.PerCoreCPU = sharedCPU.Read()
 	if infos, err := cpu.Info(); err == nil && len(infos) > 0 {
 		snap.CPUModel = infos[0].ModelName
 	}

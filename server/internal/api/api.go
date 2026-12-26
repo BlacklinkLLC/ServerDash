@@ -15,6 +15,7 @@ import (
 	"serverdash/internal/cluster"
 	"serverdash/internal/config"
 	"serverdash/internal/containers"
+	"serverdash/internal/history"
 	"serverdash/internal/kubernetes"
 	"serverdash/internal/plugins"
 	"serverdash/internal/store"
@@ -28,6 +29,7 @@ type Server struct {
 	kube       *kubernetes.Client
 	automation *automation.Runner
 	sampler    *system.Sampler
+	history    *history.Recorder
 	agent      *cluster.Agent
 	plugins    *plugins.Manager
 	upgrader   websocket.Upgrader
@@ -48,6 +50,9 @@ func New(cfg config.Config, docker *containers.Client, st *store.Store, kube *ku
 		},
 	}
 }
+
+// SetHistory lets the API serve saved metrics as well as the last hour.
+func (s *Server) SetHistory(h *history.Recorder) { s.history = h }
 
 // publicPaths bypass authentication entirely: health checks; the two
 // endpoints that exist specifically to let an unauthenticated caller become

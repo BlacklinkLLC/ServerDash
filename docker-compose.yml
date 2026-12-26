@@ -29,6 +29,9 @@ services:
       # Set by the installer's browser setup option: must be entered on the
       # first-run setup screen before the admin account can be created.
       SERVERDASH_SETUP_CODE: "${SERVERDASH_SETUP_CODE:-}"
+      # How many days of metrics history to keep: detailed, then hourly.
+      SERVERDASH_HISTORY_DETAILED_DAYS: "${SERVERDASH_HISTORY_DETAILED_DAYS:-7}"
+      SERVERDASH_HISTORY_HOURLY_DAYS: "${SERVERDASH_HISTORY_HOURLY_DAYS:-90}"
     volumes:
       # Users, sessions, nicknames, automation rules, and scripts (SQLite).
       - serverdash-data:/data

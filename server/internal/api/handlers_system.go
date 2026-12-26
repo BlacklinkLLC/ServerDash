@@ -4,7 +4,9 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"time"
 
+	"serverdash/internal/history"
 	"serverdash/internal/system"
 )
 
@@ -17,8 +19,24 @@ func (s *Server) handleSystem(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, snap)
 }
 
+// handleSystemHistory returns chart points for ?range=1h|24h|7d|30d|90d. With
+// no range it returns the last hour from memory, as older dashboards expect.
 func (s *Server) handleSystemHistory(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, s.sampler.History())
+	name := r.URL.Query().Get("range")
+	if name == "" || s.history == nil {
+		writeJSON(w, http.StatusOK, s.sampler.History())
+		return
+	}
+	if _, ok := history.Ranges[name]; !ok {
+		writeError(w, http.StatusBadRequest, errors.New("range must be 1h, 24h, 7d, 30d or 90d"))
+		return
+	}
+	points, err := s.history.Query(r.Context(), name, time.Now())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, points)
 }
 
 func (s *Server) handleProcesses(w http.ResponseWriter, r *http.Request) {

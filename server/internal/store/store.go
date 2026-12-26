@@ -128,6 +128,32 @@ CREATE TABLE IF NOT EXISTS workflow_runs (
 	log          TEXT NOT NULL DEFAULT '',
 	triggered_by TEXT NOT NULL DEFAULT 'manual'
 );
+
+-- Metrics history. "at" is Unix seconds; disks is JSON, mountpoint to
+-- percent used. Hourly rows are averages stamped with the hour's start.
+CREATE TABLE IF NOT EXISTS metrics_detailed (
+	at         INTEGER PRIMARY KEY,
+	cpu        REAL NOT NULL,
+	mem        REAL NOT NULL,
+	load1      REAL NOT NULL,
+	rx         REAL NOT NULL,
+	tx         REAL NOT NULL,
+	disk_read  REAL NOT NULL,
+	disk_write REAL NOT NULL,
+	disks      TEXT NOT NULL DEFAULT '{}'
+);
+
+CREATE TABLE IF NOT EXISTS metrics_hourly (
+	at         INTEGER PRIMARY KEY,
+	cpu        REAL NOT NULL,
+	mem        REAL NOT NULL,
+	load1      REAL NOT NULL,
+	rx         REAL NOT NULL,
+	tx         REAL NOT NULL,
+	disk_read  REAL NOT NULL,
+	disk_write REAL NOT NULL,
+	disks      TEXT NOT NULL DEFAULT '{}'
+);
 `
 
 // Open creates (if needed) and migrates the SQLite database at path.

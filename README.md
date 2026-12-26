@@ -19,6 +19,7 @@ The UI follows Blacklink's NOVA design system (dark, amber accent). The styles l
 - [Roles and first run](#roles-and-first-run)
 - [Configuration notes](#configuration-notes)
 - [Data persistence](#data-persistence)
+- [Metrics history](#metrics-history)
 - [Workflows](#workflows)
 - [Plugins](#plugins)
 - [Self-update](#self-update)
@@ -105,7 +106,7 @@ Removing a node revokes its secret; it keeps running standalone until it joins a
 ## Features
 
 **Monitoring**
-- Server overview: health banner, resource gauges, and an hour of CPU, memory, and network history
+- Server overview: health banner, resource gauges, and saved CPU, memory, disk, and network [history](#metrics-history) over 1 hour, 24 hours, or 7 days
 - Per-core CPU, swap, storage volumes, container summary, and top processes
 
 **Server tools**
@@ -180,11 +181,24 @@ On first start, with an empty database, every page redirects to a setup screen t
 
 ## Data persistence
 
-Everything ServerDash stores (users, sessions, nicknames, settings and branding, user preferences, managed container definitions and deploy history, scripts, and workflows) lives in one SQLite file at `SERVERDASH_DB_PATH`, which defaults to `/data/serverdash.db` inside the container. An uploaded logo is stored next to it under `SERVERDASH_DATA_DIR`, which defaults to the same `/data`.
+Everything ServerDash stores (users, sessions, nicknames, settings and branding, user preferences, managed container definitions and deploy history, scripts, workflows, and metrics history) lives in one SQLite file at `SERVERDASH_DB_PATH`, which defaults to `/data/serverdash.db` inside the container. An uploaded logo is stored next to it under `SERVERDASH_DATA_DIR`, which defaults to the same `/data`.
 
 `docker-compose.yml` keeps `/data` in a named volume, `serverdash-data`. Like any Docker volume, it survives `docker compose up -d --build`, image rebuilds, and `docker compose down` (without `-v`). Your data is lost only if you delete the volume or run ServerDash another way, such as plain `docker run`, without mounting a persistent path at `/data`.
 
 At startup, ServerDash logs exactly where it is storing data, with a loud warning if it is about to use the non-persistent default. If something seems to have reset, check `docker logs`.
+
+### Metrics history
+
+ServerDash saves CPU, memory, load, network, disk activity, and disk space every 30 seconds, so the dashboard's charts survive restarts. After each hour it also saves that hour's averages. Detailed samples are deleted after 7 days and hourly averages after 90. To change that, set these in `.env` and restart:
+
+| Setting | Default | Allowed |
+| --- | --- | --- |
+| `SERVERDASH_HISTORY_DETAILED_DAYS` | `7` | 1 to 90 |
+| `SERVERDASH_HISTORY_HOURLY_DAYS` | `90` | 1 to 3650 |
+
+The switch on each chart covers 1 hour, 24 hours, or 7 days. Longer periods are available from the API: `GET /api/system/history?range=30d` or `range=90d`.
+
+If you've customized your dashboard layout, the two disk charts start hidden. Turn them on under **Preferences**.
 
 ## Workflows
 

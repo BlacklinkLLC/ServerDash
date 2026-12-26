@@ -29,23 +29,25 @@ var (
 	validWidgetWidths       = map[string]bool{"full": true, "half": true, "third": true}
 	footerLinkIconPattern   = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]{0,40}$`)
 
-	builtinWidgetOrder = []string{"health", "gauges", "cpuChart", "memChart", "netChart", "cores", "disks", "containers", "processes"}
+	builtinWidgetOrder = []string{"health", "gauges", "cpuChart", "memChart", "netChart", "diskChart", "volumeChart", "cores", "disks", "containers", "processes"}
 
 	builtinWidgetLabels = map[string]string{
-		"health":     "Health banner",
-		"gauges":     "Resource gauges",
-		"cpuChart":   "CPU history chart",
-		"memChart":   "Memory history chart",
-		"netChart":   "Network throughput chart",
-		"cores":      "Per-core CPU bars",
-		"disks":      "Storage volumes",
-		"containers": "Container summary",
-		"processes":  "Top processes",
+		"health":      "Health banner",
+		"gauges":      "Resource gauges",
+		"cpuChart":    "CPU history chart",
+		"memChart":    "Memory history chart",
+		"netChart":    "Network throughput chart",
+		"diskChart":   "Disk activity chart",
+		"volumeChart": "Disk space history chart",
+		"cores":       "Per-core CPU bars",
+		"disks":       "Storage volumes",
+		"containers":  "Container summary",
+		"processes":   "Top processes",
 	}
 
 	builtinWidgetWidths = map[string]string{
 		"health": "full", "gauges": "full", "cpuChart": "half", "memChart": "half",
-		"netChart": "full", "cores": "half", "disks": "half", "containers": "half", "processes": "half",
+		"netChart": "full", "diskChart": "half", "volumeChart": "half", "cores": "half", "disks": "half", "containers": "half", "processes": "half",
 	}
 )
 
