@@ -10,6 +10,7 @@ import (
 
 	"github.com/gorilla/websocket"
 
+	"serverdash/internal/alerts"
 	"serverdash/internal/auth"
 	"serverdash/internal/automation"
 	"serverdash/internal/cluster"
@@ -30,6 +31,7 @@ type Server struct {
 	automation *automation.Runner
 	sampler    *system.Sampler
 	history    *history.Recorder
+	alerts     *alerts.Manager
 	agent      *cluster.Agent
 	plugins    *plugins.Manager
 	upgrader   websocket.Upgrader
@@ -53,6 +55,8 @@ func New(cfg config.Config, docker *containers.Client, st *store.Store, kube *ku
 
 // SetHistory lets the API serve saved metrics as well as the last hour.
 func (s *Server) SetHistory(h *history.Recorder) { s.history = h }
+
+func (s *Server) SetAlerts(a *alerts.Manager) { s.alerts = a }
 
 // publicPaths bypass authentication entirely: health checks; the two
 // endpoints that exist specifically to let an unauthenticated caller become
@@ -219,6 +223,11 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/settings/logo", auth.RequireRole(s.handleUploadLogo, store.RoleAdmin))
 	mux.HandleFunc("DELETE /api/settings/logo", auth.RequireRole(s.handleDeleteLogo, store.RoleAdmin))
 	mux.HandleFunc("GET /api/branding/logo", s.handleServeLogo)
+
+	// --- Email alerts (admin) ---
+	mux.HandleFunc("GET /api/alerts", auth.RequireRole(s.handleGetAlerts, store.RoleAdmin))
+	mux.HandleFunc("PUT /api/alerts", auth.RequireRole(s.handleUpdateAlerts, store.RoleAdmin))
+	mux.HandleFunc("POST /api/alerts/test", auth.RequireRole(s.handleTestAlert, store.RoleAdmin))
 
 	// --- Self-update (admin) ---
 	mux.HandleFunc("GET /api/updates/status", auth.RequireRole(s.handleUpdateStatus, store.RoleAdmin))

@@ -12,6 +12,7 @@ import (
 	"time"
 	_ "time/tzdata" // embeds the IANA zone database in the binary: the Alpine base image doesn't ship it, and without this, a workflow's "CRON_TZ=America/Chicago ..." trigger silently fails to register
 
+	"serverdash/internal/alerts"
 	"serverdash/internal/api"
 	"serverdash/internal/automation"
 	"serverdash/internal/cluster"
@@ -20,6 +21,7 @@ import (
 	"serverdash/internal/history"
 	"serverdash/internal/kubernetes"
 	"serverdash/internal/plugins"
+	"serverdash/internal/secrets"
 	"serverdash/internal/store"
 	"serverdash/internal/system"
 )
@@ -70,6 +72,13 @@ func main() {
 	agent := cluster.NewAgent(db, func(ctx context.Context) cluster.Status { return srv.CollectStatus(ctx) })
 	srv = api.New(cfg, dockerClient, db, kubeClient, runner, sampler, agent, pluginManager)
 	srv.SetHistory(recorder)
+	if box, err := secrets.Open(filepath.Join(cfg.DataDir, "secret.key")); err != nil {
+		log.Printf("serverdash: email alerts are unavailable: %v", err)
+	} else {
+		alertManager := alerts.NewManager(db, box, sampler, dockerClient)
+		alertManager.Start(context.Background())
+		srv.SetAlerts(alertManager)
+	}
 	// Started only once srv exists: the first heartbeat runs immediately
 	// and calls back into it for this server's status.
 	agent.Start(context.Background())

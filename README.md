@@ -20,6 +20,7 @@ The UI follows Blacklink's NOVA design system (dark, amber accent). The styles l
 - [Configuration notes](#configuration-notes)
 - [Data persistence](#data-persistence)
 - [Metrics history](#metrics-history)
+- [Email alerts](#email-alerts)
 - [Workflows](#workflows)
 - [Plugins](#plugins)
 - [Self-update](#self-update)
@@ -185,7 +186,7 @@ On first start, with an empty database, every page redirects to a setup screen t
 
 ## Data persistence
 
-Everything ServerDash stores (users, sessions, nicknames, settings and branding, user preferences, managed container definitions and deploy history, scripts, workflows, and metrics history) lives in one SQLite file at `SERVERDASH_DB_PATH`, which defaults to `/data/serverdash.db` inside the container. An uploaded logo is stored next to it under `SERVERDASH_DATA_DIR`, which defaults to the same `/data`.
+Everything ServerDash stores (users, sessions, nicknames, settings and branding, user preferences, managed container definitions and deploy history, scripts, workflows, and metrics history, and alert settings) lives in one SQLite file at `SERVERDASH_DB_PATH`, which defaults to `/data/serverdash.db` inside the container. An uploaded logo is stored next to it under `SERVERDASH_DATA_DIR`, which defaults to the same `/data`.
 
 `docker-compose.yml` keeps `/data` in a named volume, `serverdash-data`. Like any Docker volume, it survives `docker compose up -d --build`, image rebuilds, and `docker compose down` (without `-v`). Your data is lost only if you delete the volume or run ServerDash another way, such as plain `docker run`, without mounting a persistent path at `/data`.
 
@@ -203,6 +204,29 @@ ServerDash saves CPU, memory, load, network, disk activity, and disk space every
 The switch on each chart covers 1 hour, 24 hours, or 7 days. Longer periods are available from the API: `GET /api/system/history?range=30d` or `range=90d`.
 
 If you've customized your dashboard layout, the two disk charts start hidden. Turn them on under **Preferences**.
+
+## Email alerts
+
+ServerDash can email you when something goes wrong, and again when it's fixed. Alerts are off until an admin sets them up under **Admin → Alerts**.
+
+**What it watches** (each can be turned off):
+
+- Disks that are nearly full (90% by default).
+- Containers that fail their health check, crash, run out of memory, or keep restarting. Stopping a container yourself doesn't count.
+- CPU or memory that averages above a limit (90% over 10 minutes by default). Short spikes don't count.
+
+Checks run every 30 seconds. A problem sends one email when it starts and one when it's resolved. If the same problem comes back within the cooldown (60 minutes by default), ServerDash stays quiet unless it's still there when the cooldown ends.
+
+**Providers:**
+
+- **Resend**: enter an API key and a from address on a domain you've verified with Resend.
+- **SMTP**: any server, using STARTTLS (usually port 587) or TLS (usually port 465). Unencrypted connections are only for a trusted local relay, and ServerDash won't send a password over one.
+
+**Send test email** uses the saved settings and shows the provider's own error if it fails. Alerts that can't be sent are kept and retried for up to 23 hours, including across restarts.
+
+The API key and SMTP password are encrypted in the database and never shown again after you save them. The encryption key is a separate file, `secret.key`, in `SERVERDASH_DATA_DIR`. Back it up separately: if you restore the database without it, enter the key and password again.
+
+A container that exits with an error while ServerDash itself is stopped isn't reported.
 
 ## Workflows
 
@@ -359,8 +383,8 @@ Everything above is implemented. What follows is planned and **not built yet**.
 - Confirmation prompts for destructive actions
 
 ### Monitoring and alerts
-- Alerts for CPU, memory, disk space, service down, container crashes, high temperature, SSL certificate expiry, and failed deployments
-- Custom alerts, email and webhook notifications, and alert history
+- Alerts for service down, high temperature, SSL certificate expiry, and failed deployments
+- Custom alerts, webhook notifications, and alert history
 - Maintenance mode
 
 ### Blacklink-specific

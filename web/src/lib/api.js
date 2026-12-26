@@ -67,6 +67,11 @@ export const api = {
 	logout: () => post('/api/auth/logout'),
 	me: () => request('/api/auth/me'),
 
+	// --- Email alerts (admin) ---
+	alerts: () => request('/api/alerts'),
+	updateAlerts: (settings) => put('/api/alerts', settings),
+	testAlert: () => post('/api/alerts/test'),
+
 	// --- Users (admin) ---
 	users: () => request('/api/users'),
 	createUser: (username, password, role) => post('/api/users', { username, password, role }),

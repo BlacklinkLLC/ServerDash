@@ -154,6 +154,28 @@ CREATE TABLE IF NOT EXISTS metrics_hourly (
 	disk_write REAL NOT NULL,
 	disks      TEXT NOT NULL DEFAULT '{}'
 );
+
+-- Alerts: current problems (and recent ones still in cooldown), and emails
+-- waiting to be delivered. Times are Unix seconds, 0 for none.
+CREATE TABLE IF NOT EXISTS alerts (
+	key          TEXT PRIMARY KEY,
+	title        TEXT NOT NULL,
+	since        INTEGER NOT NULL,
+	active       INTEGER NOT NULL,
+	clear_since  INTEGER NOT NULL DEFAULT 0,
+	notified     INTEGER NOT NULL DEFAULT 0,
+	last_emailed INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS email_queue (
+	id         TEXT PRIMARY KEY,
+	subject    TEXT NOT NULL,
+	body       TEXT NOT NULL,
+	created_at INTEGER NOT NULL,
+	attempts   INTEGER NOT NULL DEFAULT 0,
+	next_try   INTEGER NOT NULL DEFAULT 0,
+	last_error TEXT NOT NULL DEFAULT ''
+);
 `
 
 // Open creates (if needed) and migrates the SQLite database at path.

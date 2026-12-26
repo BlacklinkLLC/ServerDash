@@ -162,6 +162,16 @@ func (c *Client) Inspect(ctx context.Context, id string) (ContainerDetail, error
 	return detail, nil
 }
 
+// OOMKilled reports whether the kernel killed the container for running out
+// of memory, which its exit code alone can't tell from a forced stop.
+func (c *Client) OOMKilled(ctx context.Context, id string) (bool, error) {
+	raw, err := c.cli.ContainerInspect(ctx, id)
+	if err != nil {
+		return false, fmt.Errorf("inspect container %s: %w", id, err)
+	}
+	return raw.State != nil && raw.State.OOMKilled, nil
+}
+
 func (c *Client) Start(ctx context.Context, id string) error {
 	if err := c.cli.ContainerStart(ctx, id, container.StartOptions{}); err != nil {
 		return fmt.Errorf("start container %s: %w", id, err)
