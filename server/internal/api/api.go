@@ -121,6 +121,7 @@ func (s *Server) Routes() http.Handler {
 	// --- ServerDash Containers (native installs only) ---
 	mux.HandleFunc("GET /api/managed-containers", auth.RequireRole(s.handleListManagedContainers, store.RoleAdmin, store.RoleOperator))
 	mux.HandleFunc("POST /api/managed-containers", auth.RequireRole(s.handleCreateManagedContainer, store.RoleAdmin, store.RoleOperator))
+	mux.HandleFunc("POST /api/managed-containers/adopt", auth.RequireRole(s.handleAdoptManagedContainer, store.RoleAdmin, store.RoleOperator))
 	mux.HandleFunc("PUT /api/managed-containers/{id}", auth.RequireRole(s.handleUpdateManagedContainer, store.RoleAdmin, store.RoleOperator))
 	mux.HandleFunc("DELETE /api/managed-containers/{id}", auth.RequireRole(s.handleDeleteManagedContainer, store.RoleAdmin))
 	mux.HandleFunc("POST /api/managed-containers/{id}/deploy", auth.RequireRole(s.handleDeployManagedContainer, store.RoleAdmin, store.RoleOperator))

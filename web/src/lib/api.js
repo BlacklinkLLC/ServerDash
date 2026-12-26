@@ -108,6 +108,7 @@ export const api = {
 	// --- ServerDash Containers (native installs only) ---
 	managedContainers: () => request('/api/managed-containers'),
 	createManagedContainer: (spec) => post('/api/managed-containers', spec),
+	adoptManagedContainer: (id) => post('/api/managed-containers/adopt', { id }),
 	updateManagedContainer: (id, spec) => put(`/api/managed-containers/${encodeURIComponent(id)}`, spec),
 	deleteManagedContainer: (id, removeContainer = true) =>
 		del(`/api/managed-containers/${encodeURIComponent(id)}?removeContainer=${removeContainer}`),

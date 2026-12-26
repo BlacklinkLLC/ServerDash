@@ -5,7 +5,7 @@
 	import NicknameLabel from './NicknameLabel.svelte';
 	import { api } from './api.js';
 
-	let { containers, canOperate, isAdmin, onaction } = $props();
+	let { containers, canOperate, isAdmin, onaction, canAdopt = false, managedIds = new Set(), onadopt } = $props();
 
 	let logsFor = $state(null);
 	let terminalFor = $state(null);
@@ -17,7 +17,10 @@
 			if (action === 'start') await api.startContainer(id);
 			if (action === 'stop') await api.stopContainer(id);
 			if (action === 'restart') await api.restartContainer(id);
-			onaction?.();
+			if (action === 'adopt') await api.adoptManagedContainer(id);
+			if (action === 'remove') await api.removeContainer(id, true);
+			if (action === 'adopt') await onadopt?.();
+			else onaction?.();
 		} finally {
 			pending = new Set([...pending].filter((p) => p !== id));
 		}
@@ -53,6 +56,9 @@
 								onaction?.();
 							}}
 						/>
+						{#if managedIds.has(c.id)}
+							<span class="tag">Managed</span>
+						{/if}
 					</td>
 					<td><StatusBadge state={c.state} /></td>
 					<td class="muted">{c.image}</td>
@@ -64,9 +70,15 @@
 							</button>
 							<button class="btn subtle" disabled={pending.has(c.id)} onclick={() => run('restart', c.id)}>Restart</button>
 						{/if}
+						{#if canAdopt && !managedIds.has(c.id)}
+							<button class="btn subtle" disabled={pending.has(c.id)} onclick={() => run('adopt', c.id)}>Manage</button>
+						{/if}
 						<button class="btn subtle" onclick={() => (logsFor = c)}>Logs</button>
 						{#if isAdmin && c.state === 'running'}
 							<button class="btn subtle" onclick={() => (terminalFor = c)}>Terminal</button>
+						{/if}
+						{#if isAdmin}
+							<button class="btn danger" disabled={pending.has(c.id)} onclick={() => confirm(`Remove container ${c.name}?`) && run('remove', c.id)}>Remove</button>
 						{/if}
 					</td>
 				</tr>
@@ -93,5 +105,14 @@
 	.actions {
 		display: flex;
 		gap: 6px;
+	}
+	.tag {
+		display: inline-block;
+		margin-top: 4px;
+		padding: 2px 6px;
+		border-radius: 5px;
+		background: var(--accent-soft);
+		color: var(--accent);
+		font-size: 10px;
 	}
 </style>

@@ -116,6 +116,7 @@ Removing a node revokes its secret; it keeps running standalone until it joins a
 **Containers and pods**
 - One **Containers** page that switches between Docker/Podman and Kubernetes, with the choice remembered in the browser
 - Docker and Podman: create and remove containers, pull/remove images, start/stop/restart, live log streaming, and an admin-only [web terminal](#web-terminal)
+- Adopt an already-running container into [ServerDash Containers](#serverdash-containers), preserving its image, env vars, ports, volumes, command, and restart policy (native installs only)
 - [ServerDash Containers](#serverdash-containers): persist container definitions, deploy them from images, and restart or roll them back (native installs only)
 - Kubernetes: list pods, deployments, and services across contexts and namespaces; scale or restart deployments, delete pods, and stream logs
 - Nicknames: give any container or pod a friendlier display name
@@ -147,6 +148,8 @@ The footer is deliberately excluded from customization. It always shows ServerDa
 On native installs with Docker or Podman reachable locally, the **Containers** page adds a **Managed** tab. Managed containers are defined and stored in ServerDash's own SQLite database, so they survive ServerDash restarts and can be edited from the UI.
 
 A managed container records the image, environment variables, ports, volumes, command, and restart policy. From the UI an admin or operator can deploy, start, stop, restart, edit, delete, and manually roll back to a previous definition. Each deploy is recorded in the container's history.
+
+Existing Docker/Podman containers can be adopted from the **Containers** tab with **Manage**. ServerDash reads the live container config, keeps its current name, and records an "adopted" entry in the history; the next deploy recreates it from the saved definition instead of renaming it. Adopted containers are marked **Existing** in the Managed tab.
 
 Managed containers are hidden on containerized ServerDash installs and when no Docker/Podman socket is available; ordinary Docker/Podman controls remain available.
 

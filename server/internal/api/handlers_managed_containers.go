@@ -39,6 +39,7 @@ type managedContainer struct {
 	ID          string              `json:"id"`
 	Enabled     bool                `json:"enabled"`
 	ContainerID string              `json:"containerId,omitempty"`
+	Adopted     bool                `json:"adopted,omitempty"`
 	Status      string              `json:"status,omitempty"`
 	CreatedAt   string              `json:"createdAt"`
 	UpdatedAt   string              `json:"updatedAt"`
@@ -163,8 +164,87 @@ func (s *Server) findContainerByName(r *http.Request, name string) (*containers.
 	return nil, nil
 }
 
-func managedContainerName(m managedContainer) string {
+func alphaNumeric(b byte) bool {
+	return b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b >= '0' && b <= '9'
+}
+
+func safeManagedName(name string) string {
+	name = strings.TrimSpace(strings.TrimPrefix(name, "/"))
+	if name == "" {
+		return "container"
+	}
+	buf := []byte(name)
+	for i, b := range buf {
+		if !alphaNumeric(b) && b != '-' && b != '_' && b != '.' {
+			buf[i] = '-'
+		}
+	}
+	if !alphaNumeric(buf[0]) {
+		buf = append([]byte("c-"), buf...)
+	}
+	if len(buf) > 64 {
+		buf = buf[:64]
+	}
+	return string(buf)
+}
+
+func managedRuntimeName(m managedContainer) string {
+	if m.Adopted && containerNamePattern.MatchString(m.Name) {
+		return m.Name
+	}
 	return "sd-" + m.Name
+}
+
+func specFromDetail(d containers.ContainerDetail) containerSpec {
+	ports := make([]containers.PortSpec, 0, len(d.Ports))
+	for _, p := range d.Ports {
+		hostPort := strings.Split(strings.TrimSpace(p.HostPort), "-")[0]
+		protocol := strings.ToLower(strings.TrimSpace(p.Protocol))
+		if protocol == "" {
+			protocol = "tcp"
+		}
+		ports = append(ports, containers.PortSpec{
+			HostPort:      hostPort,
+			ContainerPort: strings.TrimSpace(p.ContainerPort),
+			Protocol:      protocol,
+		})
+	}
+
+	volumes := make([]string, 0, len(d.Volumes))
+	for _, bind := range d.Volumes {
+		parts := strings.Split(bind, ":")
+		if len(parts) < 2 {
+			continue
+		}
+		volume := parts[0] + ":" + parts[1]
+		if strings.Contains(bind, ",ro") || len(parts) > 2 && parts[2] == "ro" {
+			volume += ":ro"
+		}
+		volumes = append(volumes, volume)
+	}
+
+	labels := make(map[string]string, len(d.Labels))
+	for key, value := range d.Labels {
+		if labelKeyPattern.MatchString(key) && len(value) <= 200 {
+			labels[key] = value
+		}
+	}
+
+	restart := strings.TrimSpace(d.RestartPolicy)
+	if !validRestartPolicies[restart] {
+		restart = "unless-stopped"
+	}
+
+	return containerSpec{
+		Name:          safeManagedName(d.Name),
+		Image:         strings.TrimSpace(d.Image),
+		Env:           append([]string(nil), d.Env...),
+		Ports:         ports,
+		Volumes:       volumes,
+		Command:       append([]string(nil), d.Command...),
+		RestartPolicy: restart,
+		Labels:        labels,
+	}
 }
 
 func (s *Server) persistManaged(r *http.Request, m managedContainer) error {
@@ -209,7 +289,7 @@ func (s *Server) enrichManaged(r *http.Request, m managedContainer) managedConta
 		return m
 	}
 	for _, c := range list {
-		if c.ID == m.ContainerID || strings.TrimPrefix(c.Name, "/") == managedContainerName(m) {
+		if c.ID == m.ContainerID || strings.TrimPrefix(c.Name, "/") == managedRuntimeName(m) {
 			m.ContainerID = c.ID
 			m.Status = c.State
 			return m
@@ -265,6 +345,74 @@ func (s *Server) handleCreateManagedContainer(w http.ResponseWriter, r *http.Req
 	writeJSON(w, http.StatusCreated, m)
 }
 
+func (s *Server) handleAdoptManagedContainer(w http.ResponseWriter, r *http.Request) {
+	if !s.requireNativeContainerHost(w, r) {
+		return
+	}
+	var req struct {
+		ID string `json:"id"`
+	}
+	if err := decodeJSON(r, &req); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	id := strings.TrimSpace(req.ID)
+	if id == "" {
+		writeError(w, http.StatusBadRequest, errors.New("container id is required"))
+		return
+	}
+
+	existing, err := s.loadAllManaged(r)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	for _, m := range existing {
+		if m.ContainerID == id {
+			writeError(w, http.StatusConflict, errors.New("container is already managed by ServerDash"))
+			return
+		}
+	}
+
+	detail, err := s.docker.Inspect(r.Context(), id)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, err)
+		return
+	}
+	spec := specFromDetail(detail)
+	if _, err := validateContainerSpec(spec); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	for _, m := range existing {
+		if m.Name == spec.Name {
+			writeError(w, http.StatusConflict, errors.New("a managed container with that name already exists"))
+			return
+		}
+	}
+
+	now := time.Now().UTC().Format(time.RFC3339)
+	m := managedContainer{
+		containerSpec: spec,
+		ID:            newManagedID(),
+		Enabled:       true,
+		ContainerID:   detail.ID,
+		Adopted:       true,
+		Status:        detail.State,
+		CreatedAt:     now,
+		UpdatedAt:     now,
+		DeployedAt:    now,
+		History: []managedDeployment{{
+			ID: newManagedID(), At: now, Image: spec.Image, Action: "adopted", Status: "success",
+		}},
+	}
+	if err := s.persistManaged(r, m); err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, m)
+}
+
 func (s *Server) handleUpdateManagedContainer(w http.ResponseWriter, r *http.Request) {
 	if !s.requireNativeContainerHost(w, r) {
 		return
@@ -312,7 +460,7 @@ func (s *Server) handleDeleteManagedContainer(w http.ResponseWriter, r *http.Req
 		list, err := s.docker.List(r.Context())
 		if err == nil {
 			for _, c := range list {
-				if c.ID == m.ContainerID || strings.TrimPrefix(c.Name, "/") == managedContainerName(m) {
+				if c.ID == m.ContainerID || strings.TrimPrefix(c.Name, "/") == managedRuntimeName(m) {
 					_ = s.docker.Remove(r.Context(), c.ID, true)
 					break
 				}
@@ -336,11 +484,11 @@ func (s *Server) deployManaged(r *http.Request, m *managedContainer) error {
 	}
 	if m.ContainerID != "" {
 		_ = s.docker.Remove(r.Context(), m.ContainerID, true)
-	} else if existing, err := s.findContainerByName(r, managedContainerName(*m)); err == nil && existing != nil {
+	} else if existing, err := s.findContainerByName(r, managedRuntimeName(*m)); err == nil && existing != nil {
 		_ = s.docker.Remove(r.Context(), existing.ID, true)
 	}
 
-	spec.Name = managedContainerName(*m)
+	spec.Name = managedRuntimeName(*m)
 	spec.Labels["serverdash.managed.id"] = m.ID
 	id, err := s.docker.Create(r.Context(), spec)
 	if err != nil {

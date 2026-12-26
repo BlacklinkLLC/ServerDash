@@ -43,6 +43,19 @@ type Port struct {
 	Type        string `json:"type"`
 }
 
+type ContainerDetail struct {
+	ID            string            `json:"id"`
+	Name          string            `json:"name"`
+	Image         string            `json:"image"`
+	State         string            `json:"state"`
+	Env           []string          `json:"env"`
+	Ports         []PortSpec        `json:"ports"`
+	Volumes       []string          `json:"volumes"`
+	Command       []string          `json:"command"`
+	RestartPolicy string            `json:"restartPolicy"`
+	Labels        map[string]string `json:"labels"`
+}
+
 type Client struct {
 	cli *client.Client
 }
@@ -95,6 +108,58 @@ func (c *Client) List(ctx context.Context) ([]Container, error) {
 		})
 	}
 	return out, nil
+}
+
+func (c *Client) Inspect(ctx context.Context, id string) (ContainerDetail, error) {
+	raw, err := c.cli.ContainerInspect(ctx, id)
+	if err != nil {
+		return ContainerDetail{}, fmt.Errorf("inspect container %s: %w", id, err)
+	}
+
+	detail := ContainerDetail{
+		ID:            raw.ID,
+		Name:          strings.TrimPrefix(raw.Name, "/"),
+		Image:         raw.Image,
+		Env:           []string{},
+		Ports:         []PortSpec{},
+		Volumes:       []string{},
+		Command:       []string{},
+		RestartPolicy: "unless-stopped",
+		Labels:        map[string]string{},
+	}
+	if raw.State != nil {
+		detail.State = raw.State.Status
+	}
+	if raw.Config != nil {
+		if raw.Config.Image != "" {
+			detail.Image = raw.Config.Image
+		}
+		detail.Env = append(detail.Env, raw.Config.Env...)
+		detail.Command = append(detail.Command, raw.Config.Cmd...)
+		for key, value := range raw.Config.Labels {
+			detail.Labels[key] = value
+		}
+	}
+	if raw.HostConfig != nil {
+		detail.Volumes = append(detail.Volumes, raw.HostConfig.Binds...)
+		if string(raw.HostConfig.RestartPolicy.Name) != "" {
+			detail.RestartPolicy = string(raw.HostConfig.RestartPolicy.Name)
+		}
+		for port, bindings := range raw.HostConfig.PortBindings {
+			for _, binding := range bindings {
+				hostPort := strings.TrimSpace(binding.HostPort)
+				if hostPort == "" {
+					continue
+				}
+				detail.Ports = append(detail.Ports, PortSpec{
+					HostPort:      hostPort,
+					ContainerPort: port.Port(),
+					Protocol:      port.Proto(),
+				})
+			}
+		}
+	}
+	return detail, nil
 }
 
 func (c *Client) Start(ctx context.Context, id string) error {

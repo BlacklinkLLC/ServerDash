@@ -13,12 +13,27 @@
 	let runtime = $state(null);
 	let busy = $state(false);
 	let error = $state(null);
+	let managedIds = $state(new Set());
+
+	async function loadManagedIds() {
+		if (!host?.managedContainers) return;
+		try {
+			const items = await api.managedContainers();
+			managedIds = new Set(items.map((item) => item.containerId).filter(Boolean));
+		} catch {}
+	}
 
 	onMount(() => {
 		api.runtime()
 			.then((r) => (runtime = r))
 			.catch(() => {});
+		loadManagedIds();
 	});
+
+	async function adopted() {
+		await loadManagedIds();
+		await onaction?.();
+	}
 
 	async function create(spec) {
 		busy = true;
@@ -80,7 +95,15 @@
 				<ContainerForm submitLabel="Create container" {busy} onsubmit={create} oncancel={() => (showCreate = false)} />
 			</div>
 		{/if}
-		<ContainerList {containers} {canOperate} {isAdmin} onaction={onaction} />
+		<ContainerList
+			{containers}
+			{canOperate}
+			{isAdmin}
+			{managedIds}
+			canAdopt={canOperate && host?.managedContainers}
+			onadopt={adopted}
+			{onaction}
+		/>
 	{:else if tab === 'images'}
 		<ImageManager {canOperate} onchange={onaction} />
 	{:else if tab === 'managed'}

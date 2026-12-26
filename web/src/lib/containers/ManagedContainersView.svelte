@@ -106,7 +106,7 @@
 			<tbody>
 				{#each items as item (item.id)}
 					<tr>
-						<td><b>{item.name}</b><br /><span class="muted">sd-{item.name}</span></td>
+						<td><b>{item.name}</b>{#if item.adopted}<span class="tag">Existing</span>{/if}<br /><span class="muted">{item.adopted ? item.name : `sd-${item.name}`}</span></td>
 						<td class="muted">{item.image}</td>
 						<td><StatusBadge state={item.status || 'unknown'} /></td>
 						<td class="muted">
@@ -184,6 +184,15 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 6px;
+	}
+	.tag {
+		display: inline-block;
+		margin-left: 6px;
+		padding: 2px 6px;
+		border-radius: 5px;
+		background: var(--accent-soft);
+		color: var(--accent);
+		font-size: 10px;
 	}
 	.history td {
 		background: var(--sur2);
