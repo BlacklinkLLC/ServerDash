@@ -3,8 +3,7 @@
 	import LogViewer from './LogViewer.svelte';
 	import NicknameLabel from './NicknameLabel.svelte';
 	import { api } from './api.js';
-
-	let { canOperate = false } = $props();
+	import { can } from './access.svelte.js';
 
 	let status = $state(null);
 	let selectedContext = $state('');
@@ -121,7 +120,7 @@
 								<NicknameLabel
 									name={p.name}
 									nickname={p.nickname}
-									editable={canOperate}
+									editable={can('kubernetes.manage')}
 									onsave={async (nick) => {
 										await api.setPodNickname(p.namespace, p.name, nick, selectedContext);
 										await loadAll();
@@ -139,11 +138,13 @@
 							<td class="muted">{p.image}</td>
 							<td>
 								<div class="actions">
-									{#if canOperate}
+									{#if can('kubernetes.manage')}
 										<button class="btn subtle" disabled={pending.has(p.namespace + '/' + p.name)} onclick={() => run(p.namespace + '/' + p.name, () => api.restartPod(p.namespace, p.name, selectedContext))}>Restart</button>
 										<button class="btn subtle" disabled={pending.has(p.namespace + '/' + p.name)} onclick={() => run(p.namespace + '/' + p.name, () => api.deletePod(p.namespace, p.name, selectedContext))}>Delete</button>
 									{/if}
-									<button class="btn subtle" onclick={() => (logsFor = p)}>Logs</button>
+									{#if can('kubernetes.logs')}
+										<button class="btn subtle" onclick={() => (logsFor = p)}>Logs</button>
+									{/if}
 								</div>
 							</td>
 						</tr>
@@ -164,7 +165,7 @@
 							<td class="muted">{d.image}</td>
 							<td>
 								<div class="actions">
-									{#if canOperate}
+									{#if can('kubernetes.manage')}
 										<input class="scale" type="number" min="0" max="1000" bind:value={scaleValues[d.namespace + '/' + d.name]} aria-label="Replica count" />
 										<button class="btn subtle" disabled={pending.has(d.namespace + '/' + d.name)} onclick={() => run(d.namespace + '/' + d.name, () => api.scaleDeployment(d.namespace, d.name, Number(scaleValues[d.namespace + '/' + d.name]), selectedContext))}>Scale</button>
 										<button class="btn subtle" disabled={pending.has(d.namespace + '/' + d.name)} onclick={() => run(d.namespace + '/' + d.name, () => api.restartDeployment(d.namespace, d.name, selectedContext))}>Restart</button>

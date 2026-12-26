@@ -2,8 +2,7 @@
 	import { api } from '../api.js';
 	import Icon from '../Icon.svelte';
 	import JournalViewer from './JournalViewer.svelte';
-
-	let { isAdmin } = $props();
+	import { can } from '../access.svelte.js';
 
 	let units = $state([]);
 	let loading = $state(true);
@@ -109,8 +108,10 @@
 					<td><span class="badge-pill {stateClass(u)}">{u.active} · {u.sub}</span></td>
 					<td class="muted">{u.enabled || '—'}</td>
 					<td class="actions">
-						<button class="btn subtle" onclick={() => (logsFor = u.name)}>Logs</button>
-						{#if isAdmin}
+						{#if can('server.logs')}
+							<button class="btn subtle" onclick={() => (logsFor = u.name)}>Logs</button>
+						{/if}
+						{#if can('services.control')}
 							{#if u.active === 'active'}
 								<button class="btn subtle" disabled={pending.has(u.name)} onclick={() => request(u.name, 'restart')}>Restart</button>
 								<button class="btn subtle" disabled={pending.has(u.name)} onclick={() => request(u.name, 'stop')}>Stop</button>

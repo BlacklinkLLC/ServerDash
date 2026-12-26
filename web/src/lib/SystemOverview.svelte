@@ -8,6 +8,7 @@
 	import { api } from './api.js';
 	import { overallHealth, unhealthyContainers } from './health.js';
 	import { formatBytes, formatUptime, formatPercent, formatRate, statusFor, statusLabel } from './format.js';
+	import { can } from './access.svelte.js';
 
 	let { snapshot, runtime, history = [], containers = [], processes = null, settings, widgetLayout = [], pluginWidgets = [], range = '1h', onrange, onnavigate } = $props();
 
@@ -54,11 +55,11 @@
 								{statusLabel[health.level]}
 								{#if health.reasons.length}<span class="reasons">· {health.reasons.join(' · ')}</span>{/if}
 								{#if health.unhealthy.length === 1}
-									<span class="reasons">· <button class="sick" title="Show logs for {health.unhealthy[0].name}" onclick={() => (logsFor = health.unhealthy[0])}>1 unhealthy container</button></span>
+									<span class="reasons">· <button class="sick" disabled={!can('containers.logs')} title="Show logs for {health.unhealthy[0].name}" onclick={() => (logsFor = health.unhealthy[0])}>1 unhealthy container</button></span>
 								{:else if health.unhealthy.length}
 									<span class="reasons">
 										· {health.unhealthy.length} unhealthy containers:
-										{#each health.unhealthy as c, i (c.id)}{i ? ', ' : ''}<button class="sick" title="Show logs for {c.name}" onclick={() => (logsFor = c)}>{c.nickname || c.name}</button>{/each}
+										{#each health.unhealthy as c, i (c.id)}{i ? ', ' : ''}<button class="sick" disabled={!can('containers.logs')} title="Show logs for {c.name}" onclick={() => (logsFor = c)}>{c.nickname || c.name}</button>{/each}
 									</span>
 								{/if}
 							</div>
@@ -210,7 +211,7 @@
 						<div><span class="status-dot"></span><b>{stopped}</b> stopped</div>
 						<div><span class="status-dot {unhealthy.length ? 'critical' : ''}"></span><b>{unhealthy.length}</b> unhealthy</div>
 						{#each unhealthy as c (c.id)}
-							<button class="sick" title="Show logs for {c.name}" onclick={() => (logsFor = c)}>{c.nickname || c.name}: view logs</button>
+							<button class="sick" disabled={!can('containers.logs')} title="Show logs for {c.name}" onclick={() => (logsFor = c)}>{c.nickname || c.name}{can('containers.logs') ? ': view logs' : ''}</button>
 						{/each}
 					</div>
 					{#if containers.length}
@@ -293,7 +294,11 @@
 		text-decoration: underline;
 		text-underline-offset: 3px;
 	}
-	.sick:hover,
+	.sick:disabled {
+		text-decoration: none;
+		cursor: default;
+	}
+	.sick:hover:enabled,
 	.sick:focus-visible {
 		color: var(--text);
 	}

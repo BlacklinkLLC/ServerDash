@@ -2,8 +2,9 @@
 	import { api } from './api.js';
 	import Icon from './Icon.svelte';
 	import { formatUptime, statusFor } from './format.js';
+	import { can } from './access.svelte.js';
 
-	let { cluster, isAdmin, settings, onopen, onchange } = $props();
+	let { cluster, settings, onopen, onchange } = $props();
 
 	let warn = $derived(settings?.warnThreshold ?? 75);
 	let crit = $derived(settings?.critThreshold ?? 90);
@@ -151,7 +152,7 @@
 				{/if}
 			</p>
 		</div>
-		{#if isAdmin && m.mode !== 'node'}
+		{#if can('cluster.manage') && m.mode !== 'node'}
 			<button class="btn primary" onclick={() => ((adding = !adding), (token = null))}><Icon name="Plus" size={13} /> Add a server</button>
 		{/if}
 	</div>
@@ -228,7 +229,7 @@
 				<div class="srv-foot">
 					<span class="muted">{n.status?.containersRunning ?? 0}/{n.status?.containersTotal ?? 0} containers{n.url ? '' : ' · no address'}</span>
 					<span class="actions">
-						{#if isAdmin}
+						{#if can('cluster.manage')}
 							<button class="icon-btn" title="Edit" onclick={() => (editing = { id: n.id, name: n.name, url: n.url, role: n.role })}><Icon name="Edit" size={14} /></button>
 							<button class="icon-btn" title="Remove" onclick={() => (removing = n)}><Icon name="Trash" size={14} /></button>
 						{/if}
@@ -239,7 +240,7 @@
 		{/each}
 	</div>
 
-	{#if isAdmin && m.mode === 'node'}
+	{#if can('cluster.manage') && m.mode === 'node'}
 		<div class="panel">
 			<h3>Membership</h3>
 			<div class="kv">
@@ -256,7 +257,7 @@
 			</form>
 			<div><button class="btn danger" onclick={() => (leaving = true)}>Leave cluster</button></div>
 		</div>
-	{:else if isAdmin && nodes.length === 0}
+	{:else if can('cluster.manage') && nodes.length === 0}
 		<details class="panel">
 			<summary><b>Join a cluster</b> <span class="muted">· make this server a node of another ServerDash</span></summary>
 			<form class="join" onsubmit={join}>

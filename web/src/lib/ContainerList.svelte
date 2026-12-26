@@ -4,8 +4,9 @@
 	import TerminalView from './TerminalView.svelte';
 	import NicknameLabel from './NicknameLabel.svelte';
 	import { api } from './api.js';
+	import { can } from './access.svelte.js';
 
-	let { containers, canOperate, isAdmin, onaction, canAdopt = false, managedIds = new Set(), onadopt } = $props();
+	let { containers, onaction, canAdopt = false, managedIds = new Set(), onadopt } = $props();
 
 	let logsFor = $state(null);
 	let terminalFor = $state(null);
@@ -46,7 +47,7 @@
 						<NicknameLabel
 							name={c.name}
 							nickname={c.nickname}
-							editable={canOperate}
+							editable={can('containers.control')}
 							onsave={async (nick) => {
 								await api.setContainerNickname(c.id, nick);
 								onaction?.();
@@ -64,7 +65,7 @@
 					<td class="muted">{c.image}</td>
 					<td class="muted">{c.ports.map((p) => `${p.publicPort || ''}${p.publicPort ? ':' : ''}${p.privatePort}`).join(', ') || '—'}</td>
 					<td class="actions">
-						{#if canOperate}
+						{#if can('containers.control')}
 							<button class="btn subtle" disabled={pending.has(c.id)} onclick={() => run(c.state === 'running' ? 'stop' : 'start', c.id)}>
 								{c.state === 'running' ? 'Stop' : 'Start'}
 							</button>
@@ -73,11 +74,13 @@
 						{#if canAdopt && !managedIds.has(c.id)}
 							<button class="btn subtle" disabled={pending.has(c.id)} onclick={() => run('adopt', c.id)}>Manage</button>
 						{/if}
-						<button class="btn subtle" onclick={() => (logsFor = c)}>Logs</button>
-						{#if isAdmin && c.state === 'running'}
+						{#if can('containers.logs')}
+							<button class="btn subtle" onclick={() => (logsFor = c)}>Logs</button>
+						{/if}
+						{#if can('containers.terminal') && c.state === 'running'}
 							<button class="btn subtle" onclick={() => (terminalFor = c)}>Terminal</button>
 						{/if}
-						{#if isAdmin}
+						{#if can('containers.delete')}
 							<button class="btn danger" disabled={pending.has(c.id)} onclick={() => confirm(`Remove container ${c.name}?`) && run('remove', c.id)}>Remove</button>
 						{/if}
 					</td>

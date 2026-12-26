@@ -2,8 +2,9 @@
 	import { onMount } from 'svelte';
 	import { api } from '../api.js';
 	import Icon from '../Icon.svelte';
+	import { can } from '../access.svelte.js';
 
-	let { canOperate = false, onchange } = $props();
+	let { onchange } = $props();
 
 	let images = $state([]);
 	let pullTarget = $state('');
@@ -70,10 +71,12 @@
 			<h2>Images</h2>
 			<p class="muted">Pull, inspect, and remove images cached by Docker or Podman.</p>
 		</div>
-		<form class="pull" onsubmit={pull}>
-			<input bind:value={pullTarget} placeholder="image:tag" aria-label="Image to pull" />
-			<button class="btn primary" disabled={busy || !canOperate} type="submit"><Icon name="Download" size={13} /> Pull</button>
-		</form>
+		{#if can('containers.deploy')}
+			<form class="pull" onsubmit={pull}>
+				<input bind:value={pullTarget} placeholder="image:tag" aria-label="Image to pull" />
+				<button class="btn primary" disabled={busy} type="submit"><Icon name="Download" size={13} /> Pull</button>
+			</form>
+		{/if}
 	</div>
 	{#if error}
 		<p class="error">{error}</p>
@@ -96,7 +99,9 @@
 					<td class="muted">{size(image.size)}</td>
 					<td class="muted">{new Date(image.created * 1000).toLocaleDateString()}</td>
 					<td>
-						<button class="btn subtle" disabled={busy || !canOperate} onclick={() => remove(image)}>Remove</button>
+						{#if can('containers.delete')}
+							<button class="btn subtle" disabled={busy} onclick={() => remove(image)}>Remove</button>
+						{/if}
 					</td>
 				</tr>
 			{/each}

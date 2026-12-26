@@ -17,6 +17,7 @@
 	import BrandLogo from './lib/BrandLogo.svelte';
 	import Icon from './lib/Icon.svelte';
 	import Footer from './lib/Footer.svelte';
+	import { can, setPermissions } from './lib/access.svelte.js';
 
 	// 'loading' | 'setup' | 'login' | 'ready'
 	let authState = $state('loading');
@@ -117,9 +118,25 @@
 		}
 	}
 
+	// Permissions first, so that no page is drawn without them.
+	function setUser(u) {
+		// Unchanged is the usual answer to a recheck, and shouldn't redraw.
+		if (JSON.stringify(u) === JSON.stringify(user)) return;
+		setPermissions(u.permissions);
+		user = u;
+	}
+
+	// Someone's role can change while they're signed in.
+	let checkedAt = Date.now();
+	function recheckUser(now = false) {
+		if (!now && Date.now() - checkedAt < 60_000) return;
+		checkedAt = Date.now();
+		api.me().then(setUser).catch(() => {});
+	}
+
 	async function resolveAuth() {
 		try {
-			user = await api.me();
+			setUser(await api.me());
 			authState = 'ready';
 			return;
 		} catch (e) {
@@ -136,7 +153,7 @@
 	}
 
 	function onAuthed(u) {
-		user = u;
+		setUser(u);
 		authState = 'ready';
 	}
 
@@ -155,8 +172,9 @@
 	}
 
 	async function refresh() {
+		recheckUser();
 		try {
-			const [sys, list] = await Promise.all([api.system(), api.containers()]);
+			const [sys, list] = await Promise.all([api.system(), can('containers.view') ? api.containers() : []]);
 			snapshot = sys;
 			containers = list;
 			error = null;
@@ -165,12 +183,13 @@
 				authState = 'login';
 				return;
 			}
+			if (e.status === 403) recheckUser(true);
 			error = e.message;
 		}
 		if (page === 'cluster' || !cluster) loadCluster();
 		if (page === 'dashboard') {
 			loadHistory();
-			if (canOperate) {
+			if (can('server.processes')) {
 				api.processes('cpu', 6)
 					.then((p) => (topProcesses = p))
 					.catch(() => {});
@@ -211,8 +230,15 @@
 	});
 	onDestroy(() => clearInterval(timer));
 
-	let canOperate = $derived(user?.role === 'admin' || user?.role === 'operator');
-	let isAdmin = $derived(user?.role === 'admin');
+	// Pages that need a permission; the others are for everyone.
+	let allowed = $derived({
+		containers: can('containers.view', 'kubernetes.view'),
+		automations: can('automation.workflows', 'automation.scripts', 'automation.rules'),
+		admin: can('users.manage', 'settings.manage', 'alerts.manage', 'audit.view', 'updates.manage'),
+	});
+	$effect(() => {
+		if (user && allowed[page] === false) page = 'dashboard';
+	});
 	let dashboardLayout = $derived(resolveWidgetLayout(branding, pluginWidgets));
 
 	function onBrandingChange(updated) {
@@ -246,16 +272,18 @@
 		<nav class="primary-nav" aria-label="Primary">
 			<button class:active={page === 'dashboard'} title="Dashboard" onclick={() => (page = 'dashboard')}><Icon name="Home" size={14} /> <span>Dashboard</span></button>
 			<button class:active={page === 'tools'} title="Tools" onclick={() => (page = 'tools')}><Icon name="Settings" size={14} /> <span>Tools</span></button>
-			<button class:active={page === 'containers'} title="Containers" onclick={() => (page = 'containers')}><Icon name="Container" size={14} /> <span>Containers</span></button>
+			{#if allowed.containers}
+				<button class:active={page === 'containers'} title="Containers" onclick={() => (page = 'containers')}><Icon name="Container" size={14} /> <span>Containers</span></button>
+			{/if}
 			<button class:active={page === 'cluster'} title="Cluster" onclick={() => (page = 'cluster')}><Icon name="Organization" size={14} /> <span>Cluster</span></button>
 			{#if !target}
 				<button class:active={page === 'plugins'} title="Plugins" onclick={() => (page = 'plugins')}><Icon name="Puzzle" size={14} /> <span>Plugins</span></button>
 			{/if}
 			<button class:active={page === 'preferences'} title="Preferences" onclick={() => (page = 'preferences')}><Icon name="Brush" size={14} /> <span>Preferences</span></button>
-			{#if isAdmin && !target}
+			{#if (allowed.automations || allowed.admin) && !target}
 				<span class="nav-divider" aria-hidden="true"></span>
-				<button class:active={page === 'automations'} title="Automations" onclick={() => (page = 'automations')}><Icon name="Bolt" size={14} /> <span>Automations</span></button>
-				<button class:active={page === 'admin'} title="Admin" onclick={() => (page = 'admin')}><Icon name="Shield" size={14} /> <span>Admin</span></button>
+				{#if allowed.automations}<button class:active={page === 'automations'} title="Automations" onclick={() => (page = 'automations')}><Icon name="Bolt" size={14} /> <span>Automations</span></button>{/if}
+				{#if allowed.admin}<button class:active={page === 'admin'} title="Admin" onclick={() => (page = 'admin')}><Icon name="Shield" size={14} /> <span>Admin</span></button>{/if}
 			{/if}
 		</nav>
 		<div class="topbar-actions">
@@ -272,7 +300,7 @@
 			{/if}
 			<div class="user">
 				<span class="avatar"><Icon name="User" size={14} /></span>
-				<span class="who"><b>{user.username}</b><small>{user.role}</small></span>
+				<span class="who"><b>{user.username}</b><small>{user.roleName}</small></span>
 				<button class="btn subtle signout" title="Sign out" onclick={logout}><Icon name="Exit" size={13} /> <span>Sign out</span></button>
 			</div>
 		</div>
@@ -301,20 +329,19 @@
 					{containers}
 					processes={topProcesses}
 					settings={branding}
-					widgetLayout={host?.containersRuntime === false ? dashboardLayout.filter((item) => item.id !== 'containers') : dashboardLayout}
+					widgetLayout={host?.containersRuntime === false || !can('containers.view') ? dashboardLayout.filter((item) => item.id !== 'containers') : dashboardLayout}
 					{pluginWidgets}
 					onnavigate={(p) => (page = p)}
 				/>
 			{/if}
-			{#if branding.showContainers && host?.containersRuntime !== false}
-				<ContainerList {containers} {canOperate} {isAdmin} onaction={refresh} />
+			{#if branding.showContainers && can('containers.view') && host?.containersRuntime !== false}
+				<ContainerList {containers} onaction={refresh} />
 			{/if}
 		{:else if page === 'tools'}
-			<ToolsView {isAdmin} {host} refreshSeconds={branding.refreshSeconds || 5} />
+			<ToolsView {host} refreshSeconds={branding.refreshSeconds || 5} />
 		{:else if page === 'cluster'}
 			<ClusterView
 				{cluster}
-				{isAdmin}
 				settings={branding}
 				onopen={(id) => {
 					openServer(id);
@@ -323,9 +350,9 @@
 				onchange={loadCluster}
 			/>
 		{:else if page === 'containers'}
-			<ContainersView {containers} {canOperate} {isAdmin} {host} onaction={refresh} />
+			<ContainersView {containers} {host} onaction={refresh} />
 		{:else if page === 'plugins'}
-			<PluginsView {isAdmin} onchange={() => { pluginsVersion++; loadPluginWidgets(); }} />
+			<PluginsView onchange={() => { pluginsVersion++; loadPluginWidgets(); }} />
 		{:else if page === 'automations'}
 			<AutomationsView />
 		{:else if page === 'preferences'}

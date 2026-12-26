@@ -1,27 +1,39 @@
 <script>
 	import UsersTab from './UsersTab.svelte';
+	import RolesTab from './RolesTab.svelte';
 	import AppearanceTab from './AppearanceTab.svelte';
 	import AlertsTab from './AlertsTab.svelte';
 	import AuditTab from './AuditTab.svelte';
 	import UpdatesTab from './UpdatesTab.svelte';
+	import { can } from '../access.svelte.js';
 
 	let { currentUserId, branding, onbrandingchange } = $props();
 
-	let tab = $state('users');
+	const allTabs = [
+		{ id: 'users', label: 'Users', need: 'users.manage' },
+		{ id: 'roles', label: 'Roles', need: 'users.manage' },
+		{ id: 'appearance', label: 'Appearance', need: 'settings.manage' },
+		{ id: 'alerts', label: 'Alerts', need: 'alerts.manage' },
+		{ id: 'audit', label: 'Audit log', need: 'audit.view' },
+		{ id: 'updates', label: 'Updates', need: 'updates.manage' },
+	];
+	let tabs = $derived(allTabs.filter((t) => can(t.need)));
+	let chosen = $state(null);
+	let tab = $derived(tabs.some((t) => t.id === chosen) ? chosen : tabs[0]?.id);
 </script>
 
 <section>
 	<h2>Admin</h2>
 	<nav class="tabs">
-		<button class:active={tab === 'users'} onclick={() => (tab = 'users')}>Users</button>
-		<button class:active={tab === 'appearance'} onclick={() => (tab = 'appearance')}>Appearance</button>
-		<button class:active={tab === 'alerts'} onclick={() => (tab = 'alerts')}>Alerts</button>
-		<button class:active={tab === 'audit'} onclick={() => (tab = 'audit')}>Audit log</button>
-		<button class:active={tab === 'updates'} onclick={() => (tab = 'updates')}>Updates</button>
+		{#each tabs as t (t.id)}
+			<button class:active={tab === t.id} onclick={() => (chosen = t.id)}>{t.label}</button>
+		{/each}
 	</nav>
 
 	{#if tab === 'users'}
 		<UsersTab {currentUserId} />
+	{:else if tab === 'roles'}
+		<RolesTab />
 	{:else if tab === 'appearance'}
 		<AppearanceTab {branding} {onbrandingchange} />
 	{:else if tab === 'alerts'}

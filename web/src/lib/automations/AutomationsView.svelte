@@ -4,14 +4,17 @@
 	import ActivityPanel from './ActivityPanel.svelte';
 	import ScriptsPanel from './ScriptsPanel.svelte';
 	import RulesPanel from './RulesPanel.svelte';
+	import { can } from '../access.svelte.js';
 
-	const tabs = [
-		['workflows', 'Workflows', 'Bolt'],
-		['activity', 'Activity', 'Clock'],
-		['scripts', 'Scripts', 'Script'],
-		['rules', 'Built-in rules', 'Settings'],
+	const allTabs = [
+		['workflows', 'Workflows', 'Bolt', 'automation.workflows'],
+		['activity', 'Activity', 'Clock', 'automation.workflows'],
+		['scripts', 'Scripts', 'Script', 'automation.scripts'],
+		['rules', 'Built-in rules', 'Settings', 'automation.rules'],
 	];
-	let tab = $state('workflows');
+	let tabs = $derived(allTabs.filter((t) => can(t[3])));
+	let chosen = $state(null);
+	let tab = $derived(tabs.some((t) => t[0] === chosen) ? chosen : tabs[0]?.[0]);
 </script>
 
 <section>
@@ -21,13 +24,13 @@
 	</header>
 	<nav>
 		{#each tabs as [key, label, icon] (key)}
-			<button class:active={tab === key} onclick={() => (tab = key)}><Icon name={icon} size={14} /> {label}</button>
+			<button class:active={tab === key} onclick={() => (chosen = key)}><Icon name={icon} size={14} /> {label}</button>
 		{/each}
 	</nav>
 	{#if tab === 'workflows'}<WorkflowsPanel />
 	{:else if tab === 'activity'}<ActivityPanel />
 	{:else if tab === 'scripts'}<ScriptsPanel />
-	{:else}<RulesPanel />{/if}
+	{:else if tab === 'rules'}<RulesPanel />{/if}
 </section>
 
 <style>

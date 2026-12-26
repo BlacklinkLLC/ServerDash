@@ -5,8 +5,9 @@
 	import ContainerForm from './ContainerForm.svelte';
 	import ImageManager from './ImageManager.svelte';
 	import ManagedContainersView from './ManagedContainersView.svelte';
+	import { can } from '../access.svelte.js';
 
-	let { containers = [], canOperate = false, isAdmin = false, host = null, onaction } = $props();
+	let { containers = [], host = null, onaction } = $props();
 
 	let tab = $state('containers');
 	let showCreate = $state(false);
@@ -16,7 +17,7 @@
 	let managedIds = $state(new Set());
 
 	async function loadManagedIds() {
-		if (!host?.managedContainers) return;
+		if (!host?.managedContainers || !can('containers.deploy')) return;
 		try {
 			const items = await api.managedContainers();
 			managedIds = new Set(items.map((item) => item.containerId).filter(Boolean));
@@ -63,7 +64,7 @@
 			<h2>{runtime?.name ?? 'Docker / Podman'}</h2>
 			<p class="muted">{runtime?.version ? `Engine ${runtime.version}` : 'Container runtime'}</p>
 		</div>
-		{#if canOperate && tab === 'containers'}
+		{#if can('containers.deploy') && tab === 'containers'}
 			<button class="btn primary" onclick={() => (showCreate = !showCreate)}>
 				{showCreate ? 'Close form' : 'New container'}
 			</button>
@@ -72,7 +73,7 @@
 
 	<div class="tabs" role="tablist" aria-label="Docker views">
 		{#each tabs as item (item.id)}
-			{#if item.id !== 'managed' || host?.managedContainers}
+			{#if item.id !== 'managed' || (host?.managedContainers && can('containers.deploy'))}
 				<button
 					class:active={tab === item.id}
 					role="tab"
@@ -90,24 +91,22 @@
 	{/if}
 
 	{#if tab === 'containers'}
-		{#if showCreate && canOperate}
+		{#if showCreate && can('containers.deploy')}
 			<div class="editor">
 				<ContainerForm submitLabel="Create container" {busy} onsubmit={create} oncancel={() => (showCreate = false)} />
 			</div>
 		{/if}
 		<ContainerList
 			{containers}
-			{canOperate}
-			{isAdmin}
 			{managedIds}
-			canAdopt={canOperate && host?.managedContainers}
+			canAdopt={can('containers.deploy') && host?.managedContainers}
 			onadopt={adopted}
 			{onaction}
 		/>
 	{:else if tab === 'images'}
-		<ImageManager {canOperate} onchange={onaction} />
+		<ImageManager onchange={onaction} />
 	{:else if tab === 'managed'}
-		<ManagedContainersView {canOperate} onchange={onaction} />
+		<ManagedContainersView onchange={onaction} />
 	{/if}
 </section>
 

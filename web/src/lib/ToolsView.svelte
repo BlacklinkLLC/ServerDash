@@ -9,10 +9,25 @@
 	import FileBrowser from './tools/FileBrowser.svelte';
 	import TestRunnerPanel from './tools/TestRunnerPanel.svelte';
 	import BrowserPanel from './tools/BrowserPanel.svelte';
+	import { can } from './access.svelte.js';
 
-	let { isAdmin, refreshSeconds = 5, host = null } = $props();
+	let { refreshSeconds = 5, host = null } = $props();
 
-	let tab = $state('processes');
+	const allTabs = [
+		{ id: 'processes', label: 'Processes', icon: 'CPU', need: 'server.processes' },
+		{ id: 'ports', label: 'Listening ports', icon: 'Connect', need: 'server.processes' },
+		{ id: 'network', label: 'Network interfaces', icon: 'Ethernet' },
+		{ id: 'services', label: 'Services', icon: 'Server', need: 'services.view' },
+		{ id: 'logs', label: 'System logs', icon: 'Document', need: 'server.logs' },
+		{ id: 'files', label: 'Files', icon: 'Folder', need: 'server.files' },
+		{ id: 'terminal', label: 'Host shell', icon: 'Terminal', need: 'server.terminal' },
+		{ id: 'tests', label: 'Tests', icon: 'Code', need: 'automation.scripts' },
+		{ id: 'browser', label: 'Browser', icon: 'Connect', need: 'server.browser' },
+	];
+	let tabs = $derived(allTabs.filter((t) => !t.need || can(t.need)));
+	let chosen = $state(null);
+	// Falls back to the first tab when the chosen one isn't allowed.
+	let tab = $derived(tabs.some((t) => t.id === chosen) ? chosen : tabs[0].id);
 	let error = $state(null);
 
 	// --- Processes ---
@@ -89,17 +104,9 @@
 <section>
 	<h2><Icon name="Settings" size={20} /> Server tools</h2>
 	<nav class="tabs">
-		<button class:active={tab === 'processes'} onclick={() => (tab = 'processes')}><Icon name="CPU" size={14} /> Processes</button>
-		<button class:active={tab === 'ports'} onclick={() => (tab = 'ports')}><Icon name="Connect" size={14} /> Listening ports</button>
-		<button class:active={tab === 'network'} onclick={() => (tab = 'network')}><Icon name="Ethernet" size={14} /> Network interfaces</button>
-		<button class:active={tab === 'services'} onclick={() => (tab = 'services')}><Icon name="Server" size={14} /> Services</button>
-		<button class:active={tab === 'logs'} onclick={() => (tab = 'logs')}><Icon name="Document" size={14} /> System logs</button>
-		{#if isAdmin}
-			<button class:active={tab === 'files'} onclick={() => (tab = 'files')}><Icon name="Folder" size={14} /> Files</button>
-			<button class:active={tab === 'terminal'} onclick={() => (tab = 'terminal')}><Icon name="Terminal" size={14} /> Host shell</button>
-			<button class:active={tab === 'tests'} onclick={() => (tab = 'tests')}><Icon name="Code" size={14} /> Tests</button>
-			<button class:active={tab === 'browser'} onclick={() => (tab = 'browser')}><Icon name="Connect" size={14} /> Browser</button>
-		{/if}
+		{#each tabs as t (t.id)}
+			<button class:active={tab === t.id} onclick={() => (chosen = t.id)}><Icon name={t.icon} size={14} /> {t.label}</button>
+		{/each}
 	</nav>
 
 	{#if error}<p class="error">{error}</p>{/if}
@@ -126,7 +133,7 @@
 					<th class="num">RSS</th>
 					<th class="num">Threads</th>
 					<th class="num">Age</th>
-					{#if isAdmin}<th></th>{/if}
+					{#if can('server.signal')}<th></th>{/if}
 				</tr>
 			</thead>
 			<tbody>
@@ -140,7 +147,7 @@
 						<td class="num muted">{formatBytes(p.rss)}</td>
 						<td class="num muted">{p.threads}</td>
 						<td class="num muted">{since(p.startedMs)}</td>
-						{#if isAdmin}
+						{#if can('server.signal')}
 							<td class="actions">
 								<button class="btn subtle" onclick={() => (confirming = { pid: p.pid, name: p.name, signal: 'TERM' })}>Stop</button>
 								<button class="btn danger" onclick={() => (confirming = { pid: p.pid, name: p.name, signal: 'KILL' })}>Kill</button>
@@ -194,40 +201,24 @@
 			{/each}
 		</div>
 	{:else if tab === 'files'}
-		{#if isAdmin}
-			<FileBrowser />
-		{:else}
-			<p class="muted">File browsing is available to administrators.</p>
-		{/if}
+		<FileBrowser />
 	{:else if tab === 'terminal'}
-		{#if isAdmin}
-			{#if host?.deployment === 'container'}
-				<div class="panel note">
-					<Icon name="Information" size={18} />
-					<div>
-						<b>Container install</b>
-						<p class="muted">
-							The host shell changes root into <code>SERVERDASH_HOST_ROOT</code>. It needs a writable host mount and CAP_SYS_CHROOT; native installs open a shell directly.
-						</p>
-					</div>
+		{#if host?.deployment === 'container'}
+			<div class="panel note">
+				<Icon name="Information" size={18} />
+				<div>
+					<b>Container install</b>
+					<p class="muted">
+						The host shell changes root into <code>SERVERDASH_HOST_ROOT</code>. It needs a writable host mount and CAP_SYS_CHROOT; native installs open a shell directly.
+					</p>
 				</div>
-			{/if}
-			<TerminalView title="Host shell" socketUrl={api.hostTerminalSocketUrl()} onclose={() => (tab = 'processes')} />
-		{:else}
-			<p class="muted">The host shell is available to administrators.</p>
+			</div>
 		{/if}
+		<TerminalView title="Host shell" socketUrl={api.hostTerminalSocketUrl()} onclose={() => (chosen = null)} />
 	{:else if tab === 'tests'}
-		{#if isAdmin}
-			<TestRunnerPanel />
-		{:else}
-			<p class="muted">The test runner is available to administrators.</p>
-		{/if}
+		<TestRunnerPanel />
 	{:else if tab === 'browser'}
-		{#if isAdmin}
-			<BrowserPanel />
-		{:else}
-			<p class="muted">The browser is available to administrators.</p>
-		{/if}
+		<BrowserPanel />
 	{:else if tab === 'services' || tab === 'logs'}
 		{#if host && !host.systemd}
 			<div class="panel note">
@@ -242,7 +233,7 @@
 				</div>
 			</div>
 		{:else if tab === 'services'}
-			<ServicesPanel {isAdmin} />
+			<ServicesPanel />
 		{:else}
 			<JournalViewer />
 		{/if}

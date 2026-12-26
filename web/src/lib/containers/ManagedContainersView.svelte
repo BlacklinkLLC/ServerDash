@@ -3,8 +3,9 @@
 	import StatusBadge from '../StatusBadge.svelte';
 	import { api } from '../api.js';
 	import ContainerForm from './ContainerForm.svelte';
+	import { can } from '../access.svelte.js';
 
-	let { canOperate = false, onchange } = $props();
+	let { onchange } = $props();
 
 	let items = $state([]);
 	let showForm = $state(false);
@@ -66,7 +67,7 @@
 				the container through Docker or Podman.
 			</p>
 		</div>
-		{#if canOperate}
+		{#if can('containers.deploy')}
 			<button class="btn primary" onclick={beginCreate}>New managed container</button>
 		{/if}
 	</div>
@@ -75,7 +76,7 @@
 		<p class="error">{error}</p>
 	{/if}
 
-	{#if showForm && canOperate}
+	{#if showForm && can('containers.deploy')}
 		{#key editing?.id ?? 'new'}
 			<div class="editor">
 				<ContainerForm
@@ -115,16 +116,22 @@
 						<td class="muted">{item.history?.length ?? 0}</td>
 						<td>
 							<div class="actions">
-								{#if canOperate}
+								{#if can('containers.deploy')}
 									<button class="btn subtle" disabled={busy === item.id} onclick={() => run(item.id, () => api.deployManagedContainer(item.id))}>Deploy</button>
+								{/if}
+								{#if can('containers.control')}
 									{#if item.status === 'running'}
 										<button class="btn subtle" disabled={busy === item.id} onclick={() => run(item.id, () => api.managedContainerAction(item.id, 'stop'))}>Stop</button>
 										<button class="btn subtle" disabled={busy === item.id} onclick={() => run(item.id, () => api.managedContainerAction(item.id, 'restart'))}>Restart</button>
 									{:else}
 										<button class="btn subtle" disabled={busy === item.id} onclick={() => run(item.id, () => api.managedContainerAction(item.id, 'start'))}>Start</button>
 									{/if}
+								{/if}
+								{#if can('containers.deploy')}
 									<button class="btn subtle" disabled={busy === item.id} onclick={() => run(item.id, () => api.rollbackManagedContainer(item.id))}>Rollback</button>
 									<button class="btn subtle" onclick={() => beginEdit(item)}>Edit</button>
+								{/if}
+								{#if can('containers.delete')}
 									<button class="btn danger" disabled={busy === item.id} onclick={() => run(item.id, () => api.deleteManagedContainer(item.id))}>Delete</button>
 								{/if}
 							</div>

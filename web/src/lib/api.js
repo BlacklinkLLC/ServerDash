@@ -82,8 +82,12 @@ export const api = {
 	updateAlerts: (settings) => put('/api/alerts', settings),
 	testAlert: () => post('/api/alerts/test'),
 
-	// --- Users (admin) ---
+	// --- Users and roles ---
 	users: () => request('/api/users'),
+	roles: () => request('/api/roles'),
+	createRole: (role) => post('/api/roles', role),
+	updateRole: (id, role) => put(`/api/roles/${id}`, role),
+	deleteRole: (id) => del(`/api/roles/${id}`),
 	createUser: (username, password, role) => post('/api/users', { username, password, role }),
 	setUserRole: (id, role) => put(`/api/users/${id}/role`, { role }),
 	setUserPassword: (id, password) => put(`/api/users/${id}/password`, { password }),

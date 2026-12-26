@@ -3,8 +3,9 @@
 	import DockerView from './DockerView.svelte';
 	import KubernetesView from '../KubernetesView.svelte';
 	import Icon from '../Icon.svelte';
+	import { can } from '../access.svelte.js';
 
-	let { containers = [], canOperate = false, isAdmin = false, host = null, onaction } = $props();
+	let { containers = [], host = null, onaction } = $props();
 
 	const storageKey = 'serverdash.containers.view';
 	let mode = $state(localStorage.getItem(storageKey) || 'auto');
@@ -14,40 +15,53 @@
 		if (mode !== 'auto') localStorage.setItem(storageKey, mode);
 	});
 
+	let both = $derived(can('containers.view') && can('kubernetes.view'));
+
 	$effect(() => {
+		if (!both) return;
 		api.k8sStatus()
 			.then((s) => (k8sAvailable = s.available))
 			.catch(() => (k8sAvailable = false));
 	});
 
 	let activeMode = $derived(
-		mode === 'auto' ? (host?.containersRuntime !== false ? 'docker' : k8sAvailable ? 'kubernetes' : 'docker') : mode,
+		!both
+			? can('containers.view')
+				? 'docker'
+				: 'kubernetes'
+			: mode === 'auto'
+				? host?.containersRuntime === false && k8sAvailable
+					? 'kubernetes'
+					: 'docker'
+				: mode,
 	);
 </script>
 
-<div class="switcher" role="tablist" aria-label="Container platform">
-	<button
-		class:active={activeMode === 'docker'}
-		role="tab"
-		aria-selected={activeMode === 'docker'}
-		onclick={() => (mode = 'docker')}
-	>
-		<Icon name="Container" size={14} /> Docker / Podman
-	</button>
-	<button
-		class:active={activeMode === 'kubernetes'}
-		role="tab"
-		aria-selected={activeMode === 'kubernetes'}
-		onclick={() => (mode = 'kubernetes')}
-	>
-		<Icon name="Organization" size={14} /> Kubernetes
-	</button>
-</div>
+{#if both}
+	<div class="switcher" role="tablist" aria-label="Container platform">
+		<button
+			class:active={activeMode === 'docker'}
+			role="tab"
+			aria-selected={activeMode === 'docker'}
+			onclick={() => (mode = 'docker')}
+		>
+			<Icon name="Container" size={14} /> Docker / Podman
+		</button>
+		<button
+			class:active={activeMode === 'kubernetes'}
+			role="tab"
+			aria-selected={activeMode === 'kubernetes'}
+			onclick={() => (mode = 'kubernetes')}
+		>
+			<Icon name="Organization" size={14} /> Kubernetes
+		</button>
+	</div>
+{/if}
 
 {#if activeMode === 'docker'}
-	<DockerView {containers} {canOperate} {isAdmin} {host} {onaction} />
+	<DockerView {containers} {host} {onaction} />
 {:else}
-	<KubernetesView {canOperate} />
+	<KubernetesView />
 {/if}
 
 <style>

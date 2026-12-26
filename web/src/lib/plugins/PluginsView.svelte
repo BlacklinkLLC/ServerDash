@@ -4,8 +4,9 @@
 	import PluginWidget from './PluginWidget.svelte';
 	import PluginActions from './PluginActions.svelte';
 	import PluginSettings from './PluginSettings.svelte';
+	import { can } from '../access.svelte.js';
 
-	let { isAdmin = false, onchange } = $props();
+	let { onchange } = $props();
 	let list = $state([]);
 	let userDir = $state('');
 	let tab = $state('overview');
@@ -56,7 +57,7 @@
 		reviewing = null;
 	}
 
-	let toReview = $derived(isAdmin ? list.filter((p) => p.enabled && p.approval !== 'approved') : []);
+	let toReview = $derived(can('plugins.manage') ? list.filter((p) => p.enabled && p.approval !== 'approved') : []);
 
 	async function reload() {
 		const r = await api.reloadPlugins();
@@ -71,7 +72,7 @@
 			<h2>Plugins</h2>
 			<p class="muted">Extra widgets and tools. Each plugin is a folder with a <code>plugin.json</code> and a few scripts.</p>
 		</div>
-		{#if isAdmin}
+		{#if can('plugins.manage')}
 			<nav>
 				<button class:active={tab === 'overview'} onclick={() => (tab = 'overview')}>Overview</button>
 				<button class:active={tab === 'manage'} onclick={() => (tab = 'manage')}>Manage ({list.length})</button>
@@ -92,7 +93,7 @@
 			<div class="empty panel">
 				<Icon name="Puzzle" size={28} />
 				<b>No plugins are turned on</b>
-				{#if isAdmin}
+				{#if can('plugins.manage')}
 					<span class="muted">Turn some on under Manage.</span>
 					<button class="btn primary" onclick={() => (tab = 'manage')}>Browse plugins</button>
 				{:else}

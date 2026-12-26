@@ -132,7 +132,7 @@ Removing a node revokes its secret; it keeps running standalone until it joins a
 - [Workflows](#workflows): scheduled, block-based deployment automation (git pull, compose up, restart, run a command, wait)
 
 **Administration**
-- Session-cookie login, forced first-run admin setup, and admin/operator/viewer roles
+- Session-cookie login, forced first-run admin setup, and roles with permissions, including your own
 - Global appearance: rename the app, upload your own logo, pick an accent color, set the 0.1s–300s refresh interval, and choose dashboard widgets under Admin → Appearance
 - Per-user preferences: theme, density, font, border radius, background pattern, refresh speed, and widget order, saved under the user's account
 - The ServerDash/Blacklink Enterprise footer is intentional and cannot be hidden or edited from settings
@@ -156,7 +156,7 @@ When a container fails its health check, click it in the health banner to open i
 
 On native installs with Docker or Podman reachable locally, the **Containers** page adds a **Managed** tab. Managed containers are defined and stored in ServerDash's own SQLite database, so they survive ServerDash restarts and can be edited from the UI.
 
-A managed container records the image, environment variables, ports, volumes, command, and restart policy. From the UI an admin or operator can deploy, start, stop, restart, edit, delete, and manually roll back to a previous definition. Each deploy is recorded in the container's history.
+A managed container records the image, environment variables, ports, volumes, command, and restart policy. From the UI, people whose [role](#roles-and-first-run) allows it can deploy, start, stop, restart, edit, delete, and roll back to a previous definition. Each deploy is recorded in the container's history.
 
 Existing Docker/Podman containers can be adopted from the **Containers** tab with **Manage**. ServerDash reads the live container config, keeps its current name, and records an "adopted" entry in the history; the next deploy recreates it from the saved definition instead of renaming it. Adopted containers are marked **Existing** in the Managed tab.
 
@@ -166,11 +166,28 @@ Managed containers are hidden on containerized ServerDash installs and when no D
 
 On first start, with an empty database, every page redirects to a setup screen that requires you to create an administrator account. Until that account exists, nothing else works: the dashboard, the container and Kubernetes views, and every API route except health, setup, and login are blocked. After setup, everyone must sign in.
 
+Everyone has a role, and a role is a set of permissions. Set them under **Admin → Users** and **Admin → Roles**.
+
 | Role | Can do |
 | --- | --- |
-| `admin` | Everything, including managing users, roles, automation, scripts, workflows, and settings |
-| `operator` | Act on containers and pods, but not change admin settings |
-| `viewer` | Read-only access |
+| Admin | Everything |
+| Operator | Create and control containers and pods, run operator plugin actions, and see processes, services and system logs |
+| Viewer | See the dashboard, containers, pods and their logs |
+| Auditor | See what a viewer sees, plus processes, services, system logs and the audit log. Changes nothing |
+| Deployer | Create, deploy, restart and read logs for containers. Can't delete them or open a terminal |
+| Automation manager | See what a viewer sees, and edit and run scripts and workflows |
+
+If none of these fit, make your own role under **Admin → Roles**: start a new one or copy one, then tick its permissions. For example, a role can see containers without their logs, which can contain secrets.
+
+- Changes apply right away, also to people who are signed in: an open terminal closes when someone loses access to it. They're recorded in the audit log.
+- Nobody can give out a permission they don't have, change their own role, or change the account of someone who has permissions they don't.
+- The last admin can't be deleted or given another role.
+- Some permissions can lead to control of the whole server, for example terminals, files, scripts, workflows, creating containers and managing plugins. The Roles page says which and why. Give those only to people you trust with the server.
+- Permissions apply to every container, not to one at a time.
+
+**Upgrading:** admins, operators and viewers keep exactly the access they had. If you go back to an older version, people with any other role become viewers there.
+
+**Clusters:** what someone may do also applies to the other servers they open from this one. Update every server to use the newer roles everywhere: a replica on an older version treats people with one as viewers.
 
 ## Single sign-on
 
@@ -415,7 +432,6 @@ Everything above is implemented. What follows is planned and **not built yet**.
 
 ### Security
 - Blacklink Auth integration and 2FA
-- An admin/developer/operator role model
 - API keys, session management, automatic session expiration, and login history
 - IP allow/deny lists and secrets management
 - Confirmation prompts for destructive actions
