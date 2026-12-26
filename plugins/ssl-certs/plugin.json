@@ -7,10 +7,11 @@
   "icon": "Lock",
   "requires": ["openssl"],
   "settings": [
-    { "key": "hosts", "label": "Hosts to check", "type": "textarea", "default": "nova.blacklink.net", "placeholder": "example.com\nmail.example.com:465", "help": "One per line, as host or host:port (default port 443)." },
+    { "key": "hosts", "label": "Hosts to check", "type": "textarea", "default": "example.com", "placeholder": "example.com\nmail.example.com:465", "help": "One per line, as host or host:port (default port 443)." },
     { "key": "warn_days", "label": "Warn when fewer than this many days are left", "type": "number", "default": "14" }
   ],
   "widgets": [
     { "id": "expiry", "title": "Certificate expiry", "format": "table", "command": "sh ./check.sh", "interval": 3600, "wide": true }
-  ]
+  ],
+  "permissions": ["network"]
 }

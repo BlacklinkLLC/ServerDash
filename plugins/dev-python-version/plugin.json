@@ -17,5 +17,6 @@
   ],
   "requires": [
     "python3"
-  ]
+  ],
+  "permissions": []
 }

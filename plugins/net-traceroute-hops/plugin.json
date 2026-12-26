@@ -26,5 +26,6 @@
       "default": "example.com",
       "help": "Hostname or IP address"
     }
-  ]
+  ],
+  "permissions": ["network"]
 }

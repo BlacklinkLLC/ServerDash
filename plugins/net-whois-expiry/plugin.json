@@ -26,5 +26,6 @@
       "default": "example.com",
       "help": "Domain to look up"
     }
-  ]
+  ],
+  "permissions": ["network"]
 }

@@ -14,5 +14,6 @@
       "interval": 3600,
       "wide": false
     }
-  ]
+  ],
+  "permissions": []
 }

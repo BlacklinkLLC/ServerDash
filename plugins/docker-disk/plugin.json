@@ -12,5 +12,6 @@
   "actions": [
     { "id": "prune-cache", "label": "Clear build cache", "command": "docker builder prune -f", "role": "operator" },
     { "id": "prune-images", "label": "Remove unused images", "command": "docker image prune -af", "confirm": "Remove every image no container is using? They'll be downloaded again when needed.", "danger": true }
-  ]
+  ],
+  "permissions": ["docker"]
 }

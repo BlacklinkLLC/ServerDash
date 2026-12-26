@@ -13,5 +13,6 @@
   ],
   "actions": [
     { "id": "backup", "label": "Back up now", "command": "sh ./backup.sh" }
-  ]
+  ],
+  "permissions": ["serverdash-data"]
 }

@@ -17,5 +17,6 @@
   ],
   "requires": [
     "fail2ban-client"
-  ]
+  ],
+  "permissions": []
 }

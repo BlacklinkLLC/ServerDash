@@ -7,10 +7,11 @@
   "icon": "Speedometer",
   "requires": ["curl"],
   "settings": [
-    { "key": "urls", "label": "URLs", "type": "textarea", "default": "https://nova.blacklink.net", "placeholder": "https://example.com\nhttp://192.168.1.10:8123", "help": "One per line." },
+    { "key": "urls", "label": "URLs", "type": "textarea", "default": "https://example.com", "placeholder": "https://example.com\nhttp://192.168.1.10:8123", "help": "One per line." },
     { "key": "slow_ms", "label": "Mark as slow above (ms)", "type": "number", "default": "1500" }
   ],
   "widgets": [
     { "id": "status", "title": "Sites", "format": "table", "command": "sh ./check.sh", "interval": 60, "wide": true }
-  ]
+  ],
+  "permissions": ["network"]
 }

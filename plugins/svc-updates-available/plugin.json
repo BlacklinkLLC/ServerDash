@@ -17,5 +17,6 @@
   ],
   "requires": [
     "dnf"
-  ]
+  ],
+  "permissions": ["network"]
 }

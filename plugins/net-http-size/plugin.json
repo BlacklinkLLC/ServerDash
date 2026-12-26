@@ -26,5 +26,6 @@
       "default": "https://example.com",
       "help": "Checked with curl"
     }
-  ]
+  ],
+  "permissions": ["network"]
 }

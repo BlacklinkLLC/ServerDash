@@ -8,5 +8,6 @@
   "requires": ["curl"],
   "widgets": [
     { "id": "ip", "title": "Public IP", "format": "stats", "command": "sh ./ip.sh", "interval": 900 }
-  ]
+  ],
+  "permissions": ["network"]
 }

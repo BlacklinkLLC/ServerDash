@@ -14,5 +14,6 @@
       "interval": 1800,
       "wide": false
     }
-  ]
+  ],
+  "permissions": ["host-files"]
 }

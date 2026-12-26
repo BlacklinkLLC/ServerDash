@@ -17,5 +17,6 @@
   ],
   "requires": [
     "ansible"
-  ]
+  ],
+  "permissions": []
 }

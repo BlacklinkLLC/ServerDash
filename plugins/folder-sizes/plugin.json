@@ -12,5 +12,6 @@
   ],
   "widgets": [
     { "id": "sizes", "title": "Folder sizes", "format": "table", "command": "sh ./sizes.sh", "interval": 1800 }
-  ]
+  ],
+  "permissions": ["host-files"]
 }
