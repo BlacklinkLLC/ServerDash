@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -48,6 +47,7 @@ func New(cfg config.Config, docker *containers.Client, st *store.Store, kube *ku
 		kube:       kube,
 		automation: runner,
 		upgrader: websocket.Upgrader{
+			// Already done, for every route, by withOriginCheck.
 			CheckOrigin: func(r *http.Request) bool { return true },
 		},
 	}
@@ -240,7 +240,7 @@ func (s *Server) Routes() http.Handler {
 		PublicPrefixes: []string{"POST /api/hooks/"},
 		ClusterAuth:    s.clusterAuth,
 	}
-	return withLogging(withStatic(s.cfg.WebDir, withCORS(s.cfg.PublicHost, authMW.Wrap(mux))))
+	return withLogging(withStatic(s.cfg.WebDir, withCORS(s.cfg.PublicHost, withOriginCheck(s.cfg.PublicHost, authMW.Wrap(mux)))))
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
@@ -261,7 +261,7 @@ func withLogging(next http.Handler) http.Handler {
 func withCORS(publicHost string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		origin := r.Header.Get("Origin")
-		if origin != "" && strings.Contains(origin, publicHost) {
+		if originIsPublicHost(origin, publicHost) {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
 			w.Header().Set("Access-Control-Allow-Headers", "Content-Type")

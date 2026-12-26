@@ -8,7 +8,6 @@ export default defineConfig({
     proxy: {
       '/api': {
         target: process.env.SERVERDASH_API_URL || 'http://localhost:8080',
-        changeOrigin: true,
         ws: true,
       },
     },

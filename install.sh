@@ -35,7 +35,7 @@ SELINUX_ACTIVE=0
 RUNTIME=""
 RUNTIME_FLAG=0
 INSTALL_DIR="/opt/serverdash"
-PUBLIC_HOST="nova.blacklink.net"
+PUBLIC_HOST="localhost"
 PORT="9900"
 BRANCH="main"
 START_SERVICE=1
@@ -92,7 +92,7 @@ Options:
                             systemd, without any container runtime; it also
                             enables the Services and System logs tools.
   --dir PATH                Install directory (default: /opt/serverdash)
-  --public-host HOST        Value for SERVERDASH_PUBLIC_HOST (default: nova.blacklink.net)
+  --public-host HOST        Value for SERVERDASH_PUBLIC_HOST (default: localhost)
   --port PORT               Host port to publish the dashboard on (default: 9900).
                             Also updates an existing install's .env.
   --branch NAME             Git branch/tag to install (default: main)
@@ -1842,7 +1842,11 @@ summary() {
 		else
 			printf '    %s1.%s Open the URL above and create the admin account\n' "$AMBER" "$RST"
 		fi
-		printf '    %s2.%s Put a reverse proxy in front of it for https://%s\n' "$AMBER" "$RST" "$PUBLIC_HOST"
+		if [ "$PUBLIC_HOST" = localhost ]; then
+			printf '    %s2.%s For access from outside, put an HTTPS reverse proxy in front of it\n' "$AMBER" "$RST"
+		else
+			printf '    %s2.%s Put a reverse proxy in front of it for https://%s\n' "$AMBER" "$RST" "$PUBLIC_HOST"
+		fi
 	fi
 
 	printf '\n  %sUseful commands%s\n' "$BOLD" "$RST"

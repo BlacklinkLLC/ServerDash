@@ -22,7 +22,8 @@ const app = express();
 const apiProxy = createProxyMiddleware({
 	pathFilter: '/api',
 	target: apiUrl,
-	changeOrigin: true,
+	// Host is left as the browser sent it: the API compares it with Origin.
+	changeOrigin: false,
 	ws: true,
 });
 

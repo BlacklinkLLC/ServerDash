@@ -37,7 +37,6 @@ COPY plugins /app/plugins
 ENV SERVERDASH_LISTEN_ADDR=:8080 \
     SERVERDASH_API_URL=http://127.0.0.1:8080 \
     SERVERDASH_DOCKER_HOST=unix:///var/run/docker.sock \
-    SERVERDASH_PUBLIC_HOST=nova.blacklink.net \
     SERVERDASH_DB_PATH=/data/serverdash.db \
     PORT=9900
 

@@ -67,7 +67,7 @@ func Load() Config {
 	return Config{
 		ListenAddr: listenAddr(),
 		DockerHost: resolveDockerHost(),
-		PublicHost: getEnv("SERVERDASH_PUBLIC_HOST", "nova.blacklink.net"),
+		PublicHost: getEnv("SERVERDASH_PUBLIC_HOST", ""),
 		HostRoot:   getEnv("SERVERDASH_HOST_ROOT", ""),
 		DBPath:     dbPath,
 		Kubeconfig: getEnv("SERVERDASH_KUBECONFIG", ""),
@@ -76,7 +76,7 @@ func Load() Config {
 		InstallDir: getEnv("SERVERDASH_INSTALL_DIR", ""),
 		WebDir:     getEnv("SERVERDASH_WEB_DIR", ""),
 		UpdateCmd:  strings.Fields(getEnv("SERVERDASH_UPDATE_CMD", "")),
-		SetupCode:  strings.TrimSpace(getEnv("SERVERDASH_SETUP_CODE", "")),
+		SetupCode:  takeSecretEnv("SERVERDASH_SETUP_CODE"),
 		PluginsDir: getEnv("SERVERDASH_PLUGINS_DIR", defaultPluginsDir()),
 
 		HistoryDetailedDays: getEnvInt("SERVERDASH_HISTORY_DETAILED_DAYS", 7, 1, 90),
@@ -125,6 +125,14 @@ func getEnv(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// takeSecretEnv reads a secret and removes it from the environment, so
+// plugins, scripts and terminals started later don't inherit it.
+func takeSecretEnv(key string) string {
+	v := strings.TrimSpace(os.Getenv(key))
+	_ = os.Unsetenv(key)
+	return v
 }
 
 // getEnvInt falls back, with a log line, when the value isn't a whole number

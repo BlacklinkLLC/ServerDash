@@ -21,7 +21,7 @@ const userContextKey contextKey = 0
 // terminated directly on this process (r.TLS set) or by a reverse proxy in
 // front of it (X-Forwarded-Proto). ServerDash is commonly reached both ways
 // depending on deployment (a bare LAN IP over plain HTTP during setup, or
-// nova.blacklink.net behind TLS in production), so the cookie's Secure flag
+// a public hostname behind TLS in production), so the cookie's Secure flag
 // has to follow the actual connection rather than being hardcoded: a
 // browser silently refuses to set a Secure cookie over plain HTTP, which
 // would otherwise break login for any HTTP-only access.

@@ -1,5 +1,5 @@
-/* Design tokens matched to nova.blacklink.net (Blacklink's NOVA design
-   system) — dark-first, amber accent, Syne headings + Google Sans UI type,
+/* Design tokens from the NOVA design
+   system — dark-first, amber accent, Syne headings + Google Sans UI type,
    with the system monospace reserved for code, logs, and terminals. */
 :root {
 	color-scheme: dark;

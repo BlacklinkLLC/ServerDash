@@ -13,7 +13,7 @@ services:
     ports:
       - "${SERVERDASH_PORT:-9900}:9900"
     environment:
-      SERVERDASH_PUBLIC_HOST: "${SERVERDASH_PUBLIC_HOST:-nova.blacklink.net}"
+      SERVERDASH_PUBLIC_HOST: "${SERVERDASH_PUBLIC_HOST:-localhost}"
       SERVERDASH_DOCKER_HOST: "${SERVERDASH_DOCKER_HOST:-unix:///var/run/docker.sock}"
       HOST_PROC: /host/proc
       HOST_SYS: /host/sys
