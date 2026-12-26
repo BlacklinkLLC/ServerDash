@@ -8,6 +8,7 @@ import (
 	"serverdash/internal/cluster"
 
 	"serverdash/internal/auth"
+	"serverdash/internal/sso"
 	"serverdash/internal/store"
 )
 
@@ -97,7 +98,12 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 		_ = s.store.DeleteSession(r.Context(), cookie.Value)
 	}
 	auth.ClearSessionCookie(w, r)
-	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	out := map[string]string{"status": "ok"}
+	if _, ok := s.accessUser(r); ok {
+		// Otherwise Access would sign them straight back in.
+		out["redirect"] = sso.AccessLogoutPath
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {

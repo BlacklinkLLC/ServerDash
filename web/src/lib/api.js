@@ -66,6 +66,12 @@ export const api = {
 	login: (username, password) => post('/api/auth/login', { username, password }),
 	logout: () => post('/api/auth/logout'),
 	me: () => request('/api/auth/me'),
+	authProviders: () => request('/api/auth/providers'),
+
+	// --- Single sign-on accounts (admin) ---
+	identities: () => request('/api/identities'),
+	approveIdentity: (id, choice) => post(`/api/identities/${id}/approve`, choice),
+	deleteIdentity: (id) => del(`/api/identities/${id}`),
 
 	// --- Email alerts (admin) ---
 	alerts: () => request('/api/alerts'),

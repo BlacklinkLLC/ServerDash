@@ -60,6 +60,11 @@ type Config struct {
 	// is kept: every sample, and then only hourly averages.
 	HistoryDetailedDays int
 	HistoryHourlyDays   int
+
+	// Single sign-on. Each part is off unless its settings are filled in.
+	OIDCIssuer, OIDCClientID, OIDCClientSecret string
+	OIDCRedirectURL, OIDCName                  string
+	AccessTeamDomain, AccessAudience           string
 }
 
 func Load() Config {
@@ -81,6 +86,14 @@ func Load() Config {
 
 		HistoryDetailedDays: getEnvInt("SERVERDASH_HISTORY_DETAILED_DAYS", 7, 1, 90),
 		HistoryHourlyDays:   getEnvInt("SERVERDASH_HISTORY_HOURLY_DAYS", 90, 1, 3650),
+
+		OIDCIssuer:       getEnv("SERVERDASH_OIDC_ISSUER", ""),
+		OIDCClientID:     getEnv("SERVERDASH_OIDC_CLIENT_ID", ""),
+		OIDCClientSecret: takeSecretEnv("SERVERDASH_OIDC_CLIENT_SECRET"),
+		OIDCRedirectURL:  getEnv("SERVERDASH_OIDC_REDIRECT_URL", ""),
+		OIDCName:         getEnv("SERVERDASH_OIDC_NAME", ""),
+		AccessTeamDomain: getEnv("SERVERDASH_ACCESS_TEAM_DOMAIN", ""),
+		AccessAudience:   getEnv("SERVERDASH_ACCESS_AUD", ""),
 	}
 }
 

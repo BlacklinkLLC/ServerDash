@@ -17,6 +17,7 @@ The UI follows Blacklink's NOVA design system (dark, amber accent). The styles l
 - [Customization and preferences](#customization-and-preferences)
 - [ServerDash Containers](#serverdash-containers)
 - [Roles and first run](#roles-and-first-run)
+- [Single sign-on](#single-sign-on)
 - [Configuration notes](#configuration-notes)
 - [Data persistence](#data-persistence)
 - [Metrics history](#metrics-history)
@@ -169,6 +170,25 @@ On first start, with an empty database, every page redirects to a setup screen t
 | `admin` | Everything, including managing users, roles, automation, scripts, workflows, and settings |
 | `operator` | Act on containers and pods, but not change admin settings |
 | `viewer` | Read-only access |
+
+## Single sign-on
+
+ServerDash can sign people in through an OpenID Connect provider (Authentik, Keycloak, Google, Entra ID and others), through Cloudflare Access, or both. Both are off by default and set up in `.env`; restart ServerDash after changing it. Signing in with a local username and password always keeps working.
+
+**Nobody new gets in automatically.** The first time someone signs in through SSO, they appear under **Admin → Users → Single sign-on**. An admin approves them with a role, or links them to an existing account. People are recognized by the provider's permanent ID for them (issuer and subject), never by email or username, so nobody can take over an account by having a matching email.
+
+### OpenID Connect
+
+1. Create a web application with your provider and give it this redirect URL: `https://<your ServerDash host>/api/auth/oidc/callback`
+2. Set `SERVERDASH_OIDC_ISSUER`, `SERVERDASH_OIDC_CLIENT_ID` and `SERVERDASH_OIDC_CLIENT_SECRET`. Set `SERVERDASH_OIDC_NAME` to change the button's label.
+
+ServerDash uses the authorization code flow with PKCE (S256) and asks only for `openid profile email`.
+
+### Cloudflare Access
+
+If Access already protects your dashboard, ServerDash can use its sign-in instead of asking again. Set `SERVERDASH_ACCESS_TEAM_DOMAIN` (`your-team.cloudflareaccess.com`) and `SERVERDASH_ACCESS_AUD` (the application's Audience tag).
+
+ServerDash checks the signature, issuer, audience and expiry of the token Access adds to each request, so sending the header yourself from inside your network does nothing. Signing out also signs you out of Access.
 
 ## Configuration notes
 

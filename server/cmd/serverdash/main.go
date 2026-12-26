@@ -22,6 +22,7 @@ import (
 	"serverdash/internal/kubernetes"
 	"serverdash/internal/plugins"
 	"serverdash/internal/secrets"
+	"serverdash/internal/sso"
 	"serverdash/internal/store"
 	"serverdash/internal/system"
 )
@@ -79,6 +80,24 @@ func main() {
 		alertManager.Start(context.Background())
 		srv.SetAlerts(alertManager)
 	}
+	// A mistake in the SSO settings turns SSO off rather than stopping the
+	// dashboard: signing in with a password still works.
+	oidcLogin, err := sso.NewOIDC(sso.OIDCConfig{
+		Issuer: cfg.OIDCIssuer, ClientID: cfg.OIDCClientID, ClientSecret: cfg.OIDCClientSecret,
+		RedirectURL: cfg.OIDCRedirectURL, Name: cfg.OIDCName,
+	}, cfg.PublicHost)
+	if err != nil {
+		log.Printf("serverdash: OIDC sign-in is off: %v", err)
+	} else if oidcLogin != nil {
+		log.Printf("serverdash: OIDC sign-in is on (redirect URL: %s)", oidcLogin.RedirectURL())
+	}
+	access, err := sso.NewAccess(cfg.AccessTeamDomain, cfg.AccessAudience)
+	if err != nil {
+		log.Printf("serverdash: Cloudflare Access sign-in is off: %v", err)
+	} else if access != nil {
+		log.Printf("serverdash: Cloudflare Access sign-in is on (%s)", cfg.AccessTeamDomain)
+	}
+	srv.SetSSO(oidcLogin, access)
 	// Started only once srv exists: the first heartbeat runs immediately
 	// and calls back into it for this server's status.
 	agent.Start(context.Background())

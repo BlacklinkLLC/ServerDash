@@ -8,6 +8,23 @@
 	let password = $state('');
 	let error = $state(null);
 	let submitting = $state(false);
+	let providers = $state({});
+
+	const ssoMessages = {
+		pending: "Your account isn't approved yet. An admin can approve it under Admin → Users.",
+		cancelled: 'Sign-in was cancelled.',
+		expired: 'That sign-in expired. Please try again.',
+		unavailable: "The sign-in provider can't be reached. Try again, or use your password.",
+		failed: 'Sign-in failed. The ServerDash log has the reason.',
+	};
+	const code = new URLSearchParams(window.location.search).get('sso');
+	if (code) {
+		error = ssoMessages[code] ?? ssoMessages.failed;
+		window.history.replaceState(null, '', window.location.pathname);
+	}
+	api.authProviders()
+		.then((p) => (providers = p))
+		.catch(() => {});
 
 	async function submit(e) {
 		e.preventDefault();
@@ -33,6 +50,9 @@
 			</div>
 			<p class="subtitle">{branding?.loginMessage || 'Sign in to continue.'}</p>
 
+			{#if providers.accessPending}
+				<p class="notice">Cloudflare Access signed you in as <strong>{providers.accessPending}</strong>, but an admin still has to approve you under Admin → Users.</p>
+			{/if}
 			{#if error}
 				<p class="error">{error}</p>
 			{/if}
@@ -47,6 +67,9 @@
 			</label>
 
 			<button class="btn primary" type="submit" disabled={submitting}>{submitting ? 'Signing in…' : 'Sign in'}</button>
+			{#if providers.oidc}
+				<a class="btn subtle sso" href="/api/auth/oidc/login">Sign in with {providers.oidc}</a>
+			{/if}
 		</form>
 	</div>
 	<footer>{branding?.footerText || `${branding?.appName ?? 'ServerDash'} · ©${new Date().getFullYear()}`}</footer>
@@ -108,6 +131,15 @@
 	}
 	button.primary {
 		margin-top: 6px;
+	}
+	.sso {
+		text-align: center;
+		text-decoration: none;
+	}
+	.notice {
+		margin: 0;
+		font-size: 13px;
+		overflow-wrap: anywhere;
 	}
 	.error {
 		margin: 0;

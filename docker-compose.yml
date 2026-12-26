@@ -32,6 +32,14 @@ services:
       # How many days of metrics history to keep: detailed, then hourly.
       SERVERDASH_HISTORY_DETAILED_DAYS: "${SERVERDASH_HISTORY_DETAILED_DAYS:-7}"
       SERVERDASH_HISTORY_HOURLY_DAYS: "${SERVERDASH_HISTORY_HOURLY_DAYS:-90}"
+      # Single sign-on (optional); see "Single sign-on" in the README.
+      SERVERDASH_OIDC_ISSUER: "${SERVERDASH_OIDC_ISSUER:-}"
+      SERVERDASH_OIDC_CLIENT_ID: "${SERVERDASH_OIDC_CLIENT_ID:-}"
+      SERVERDASH_OIDC_CLIENT_SECRET: "${SERVERDASH_OIDC_CLIENT_SECRET:-}"
+      SERVERDASH_OIDC_REDIRECT_URL: "${SERVERDASH_OIDC_REDIRECT_URL:-}"
+      SERVERDASH_OIDC_NAME: "${SERVERDASH_OIDC_NAME:-}"
+      SERVERDASH_ACCESS_TEAM_DOMAIN: "${SERVERDASH_ACCESS_TEAM_DOMAIN:-}"
+      SERVERDASH_ACCESS_AUD: "${SERVERDASH_ACCESS_AUD:-}"
     volumes:
       # Users, sessions, nicknames, automation rules, and scripts (SQLite).
       - serverdash-data:/data

@@ -17,6 +17,7 @@ import (
 
 	"serverdash/internal/auth"
 	"serverdash/internal/cluster"
+	"serverdash/internal/sso"
 	"serverdash/internal/store"
 	"serverdash/internal/system"
 )
@@ -362,6 +363,7 @@ func (s *Server) handleClusterProxy(w http.ResponseWriter, r *http.Request) {
 			// Never forward this server's session to another server.
 			pr.Out.Header.Del("Cookie")
 			pr.Out.Header.Del("Authorization")
+			pr.Out.Header.Del(sso.AccessHeader)
 			pr.Out.Header.Del("Origin")
 			pr.Out.Header.Set(cluster.AuthHeader, node.ID+":"+node.Secret)
 			pr.Out.Header.Set(cluster.RoleHeader, string(user.Role))

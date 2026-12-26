@@ -17,7 +17,7 @@ type contextKey int
 
 const userContextKey contextKey = 0
 
-// isHTTPS reports whether the original client request was HTTPS — either
+// IsHTTPS reports whether the original client request was HTTPS — either
 // terminated directly on this process (r.TLS set) or by a reverse proxy in
 // front of it (X-Forwarded-Proto). ServerDash is commonly reached both ways
 // depending on deployment (a bare LAN IP over plain HTTP during setup, or
@@ -25,7 +25,7 @@ const userContextKey contextKey = 0
 // has to follow the actual connection rather than being hardcoded: a
 // browser silently refuses to set a Secure cookie over plain HTTP, which
 // would otherwise break login for any HTTP-only access.
-func isHTTPS(r *http.Request) bool {
+func IsHTTPS(r *http.Request) bool {
 	if r.TLS != nil {
 		return true
 	}
@@ -40,7 +40,7 @@ func SetSessionCookie(w http.ResponseWriter, r *http.Request, sess store.Session
 		Path:     "/",
 		Expires:  sess.ExpiresAt,
 		HttpOnly: true,
-		Secure:   isHTTPS(r),
+		Secure:   IsHTTPS(r),
 		SameSite: http.SameSiteLaxMode,
 	})
 }
@@ -53,7 +53,7 @@ func ClearSessionCookie(w http.ResponseWriter, r *http.Request) {
 		Expires:  time.Unix(0, 0),
 		MaxAge:   -1,
 		HttpOnly: true,
-		Secure:   isHTTPS(r),
+		Secure:   IsHTTPS(r),
 		SameSite: http.SameSiteLaxMode,
 	})
 }
@@ -84,6 +84,9 @@ type Middleware struct {
 	// instead). ok=false means "not a cluster request": fall through to
 	// cookie auth; a non-nil err rejects the request outright.
 	ClusterAuth func(r *http.Request) (user store.User, ok bool, err error)
+	// External, if set, authenticates requests without a valid session, for
+	// example ones a trusted proxy has already signed in.
+	External func(r *http.Request) (user store.User, ok bool)
 }
 
 func (m *Middleware) Wrap(next http.Handler) http.Handler {
@@ -109,14 +112,16 @@ func (m *Middleware) Wrap(next http.Handler) http.Handler {
 			}
 		}
 
-		cookie, err := r.Cookie(CookieName)
-		if err != nil {
-			http.Error(w, `{"error":"authentication required"}`, http.StatusUnauthorized)
-			return
+		var user store.User
+		ok := false
+		if cookie, err := r.Cookie(CookieName); err == nil {
+			user, err = m.Store.UserBySession(r.Context(), cookie.Value)
+			ok = err == nil
 		}
-
-		user, err := m.Store.UserBySession(r.Context(), cookie.Value)
-		if err != nil {
+		if !ok && m.External != nil {
+			user, ok = m.External(r)
+		}
+		if !ok {
 			http.Error(w, `{"error":"authentication required"}`, http.StatusUnauthorized)
 			return
 		}

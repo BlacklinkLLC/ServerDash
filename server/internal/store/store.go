@@ -32,6 +32,19 @@ CREATE TABLE IF NOT EXISTS sessions (
 	expires_at DATETIME NOT NULL
 );
 
+-- Single sign-on users. user_id is NULL while they wait for approval.
+CREATE TABLE IF NOT EXISTS identities (
+	id             INTEGER PRIMARY KEY AUTOINCREMENT,
+	issuer         TEXT NOT NULL,
+	subject        TEXT NOT NULL,
+	user_id        INTEGER REFERENCES users(id) ON DELETE CASCADE,
+	email          TEXT NOT NULL DEFAULT '',
+	email_verified INTEGER NOT NULL DEFAULT 0,
+	name           TEXT NOT NULL DEFAULT '',
+	last_seen      INTEGER NOT NULL DEFAULT 0,
+	UNIQUE (issuer, subject)
+);
+
 CREATE TABLE IF NOT EXISTS nicknames (
 	runtime      TEXT NOT NULL,
 	resource_key TEXT NOT NULL,

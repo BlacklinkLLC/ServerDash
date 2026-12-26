@@ -131,6 +131,15 @@ type ReplicatedUser struct {
 	Username     string `json:"username"`
 	PasswordHash string `json:"passwordHash"`
 	Role         string `json:"role"`
+	// Identities are the user's single sign-on links. nil (as opposed to
+	// empty) means the primary is too old to send them.
+	Identities []ReplicatedIdentity `json:"identities"`
+}
+
+type ReplicatedIdentity struct {
+	Issuer  string `json:"issuer"`
+	Subject string `json:"subject"`
+	Email   string `json:"email"`
 }
 
 func (s *Store) ExportUsers(ctx context.Context) ([]ReplicatedUser, error) {
@@ -145,9 +154,35 @@ func (s *Store) ExportUsers(ctx context.Context) ([]ReplicatedUser, error) {
 		if err := rows.Scan(&u.Username, &u.PasswordHash, &u.Role); err != nil {
 			return nil, err
 		}
+		u.Identities = []ReplicatedIdentity{}
 		out = append(out, u)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close() // the pool has one connection, and the next query needs it
+	links, err := s.DB.QueryContext(ctx, `
+		SELECT u.username, i.issuer, i.subject, i.email FROM identities i JOIN users u ON u.id = i.user_id ORDER BY i.id
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer links.Close()
+	byName := map[string]int{}
+	for i, u := range out {
+		byName[u.Username] = i
+	}
+	for links.Next() {
+		var name string
+		var i ReplicatedIdentity
+		if err := links.Scan(&name, &i.Issuer, &i.Subject, &i.Email); err != nil {
+			return nil, err
+		}
+		if n, ok := byName[name]; ok {
+			out[n].Identities = append(out[n].Identities, i)
+		}
+	}
+	return out, links.Err()
 }
 
 // ReplaceUsers makes this instance's users exactly match users, keyed by
@@ -175,6 +210,9 @@ func (s *Store) ReplaceUsers(ctx context.Context, users []ReplicatedUser) error 
 			return err
 		}
 	}
+	if err := replaceIdentities(ctx, tx, users); err != nil {
+		return err
+	}
 	rows, err := tx.QueryContext(ctx, `SELECT username FROM users`)
 	if err != nil {
 		return err
@@ -193,4 +231,32 @@ func (s *Store) ReplaceUsers(ctx context.Context, users []ReplicatedUser) error 
 		}
 	}
 	return tx.Commit()
+}
+
+// replaceIdentities mirrors single sign-on links. Requests still waiting on
+// this server are kept unless the primary has linked them.
+func replaceIdentities(ctx context.Context, tx *sql.Tx, users []ReplicatedUser) error {
+	for _, u := range users {
+		if u.Identities == nil || !Role(u.Role).Valid() {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM identities WHERE user_id = (SELECT id FROM users WHERE username = ?)`, u.Username); err != nil {
+			return err
+		}
+	}
+	// Second pass, so an identity can move from one user to another.
+	for _, u := range users {
+		if !Role(u.Role).Valid() {
+			continue
+		}
+		for _, i := range u.Identities {
+			if _, err := tx.ExecContext(ctx, `
+				INSERT INTO identities (issuer, subject, email, user_id) VALUES (?, ?, ?, (SELECT id FROM users WHERE username = ?))
+				ON CONFLICT (issuer, subject) DO UPDATE SET user_id = excluded.user_id
+			`, i.Issuer, i.Subject, i.Email, u.Username); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

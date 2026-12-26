@@ -18,6 +18,7 @@ import (
 	"serverdash/internal/history"
 	"serverdash/internal/kubernetes"
 	"serverdash/internal/plugins"
+	"serverdash/internal/sso"
 	"serverdash/internal/store"
 	"serverdash/internal/system"
 )
@@ -31,6 +32,8 @@ type Server struct {
 	sampler    *system.Sampler
 	history    *history.Recorder
 	alerts     *alerts.Manager
+	oidc       *sso.OIDC   // nil when not set up
+	access     *sso.Access // nil when off
 	agent      *cluster.Agent
 	plugins    *plugins.Manager
 	upgrader   websocket.Upgrader
@@ -56,6 +59,8 @@ func New(cfg config.Config, docker *containers.Client, st *store.Store, kube *ku
 // SetHistory lets the API serve saved metrics as well as the last hour.
 func (s *Server) SetHistory(h *history.Recorder) { s.history = h }
 
+func (s *Server) SetSSO(o *sso.OIDC, a *sso.Access) { s.oidc, s.access = o, a }
+
 func (s *Server) SetAlerts(a *alerts.Manager) { s.alerts = a }
 
 // publicPaths bypass authentication entirely: health checks; the two
@@ -76,6 +81,9 @@ var publicPaths = map[string]bool{
 	// instead of a session.
 	"POST /api/cluster/register":  true,
 	"POST /api/cluster/heartbeat": true,
+	"GET /api/auth/providers":     true,
+	"GET /api/auth/oidc/login":    true,
+	"GET " + sso.CallbackPath:     true,
 }
 
 func (s *Server) Routes() http.Handler {
@@ -89,8 +97,14 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/auth/login", s.handleLogin)
 	mux.HandleFunc("POST /api/auth/logout", s.handleLogout)
 	mux.HandleFunc("GET /api/auth/me", s.handleMe)
+	mux.HandleFunc("GET /api/auth/providers", s.handleAuthProviders)
+	mux.HandleFunc("GET /api/auth/oidc/login", s.handleOIDCLogin)
+	mux.HandleFunc("GET "+sso.CallbackPath, s.handleOIDCCallback)
 
 	// --- Users (admin) ---
+	mux.HandleFunc("GET /api/identities", auth.RequireRole(s.handleListIdentities, store.RoleAdmin))
+	mux.HandleFunc("POST /api/identities/{id}/approve", auth.RequireRole(s.handleApproveIdentity, store.RoleAdmin))
+	mux.HandleFunc("DELETE /api/identities/{id}", auth.RequireRole(s.handleDeleteIdentity, store.RoleAdmin))
 	mux.HandleFunc("GET /api/users", auth.RequireRole(s.handleListUsers, store.RoleAdmin))
 	mux.HandleFunc("POST /api/users", auth.RequireRole(s.handleCreateUser, store.RoleAdmin))
 	mux.HandleFunc("PUT /api/users/{id}/role", auth.RequireRole(s.handleSetUserRole, store.RoleAdmin))
@@ -239,6 +253,7 @@ func (s *Server) Routes() http.Handler {
 		// Workflow webhooks: the random token in the path is the credential.
 		PublicPrefixes: []string{"POST /api/hooks/"},
 		ClusterAuth:    s.clusterAuth,
+		External:       s.accessUser,
 	}
 	return withLogging(withStatic(s.cfg.WebDir, withCORS(s.cfg.PublicHost, withOriginCheck(s.cfg.PublicHost, authMW.Wrap(mux)))))
 }

@@ -141,7 +141,12 @@
 	}
 
 	async function logout() {
-		await api.logout();
+		const { redirect } = await api.logout();
+		if (redirect) {
+			// Signed in by Cloudflare Access, which has its own sign-out page.
+			window.location.assign(redirect);
+			return;
+		}
 		user = null;
 		preferences = {};
 		pluginWidgets = [];
