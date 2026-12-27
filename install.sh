@@ -1677,7 +1677,7 @@ preflight() {
 	detect_selinux
 	if [ "$SELINUX_ACTIVE" -eq 1 ]; then
 		warn "SELinux is $SELINUX_STATE; install paths will be relabeled for systemd"
-		note "workflows and the Kubernetes mount still need extra options, see the README"
+		note "workflows and the Kubernetes mount still need extra options, see docs/install.md"
 	fi
 }
 

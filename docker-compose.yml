@@ -35,7 +35,7 @@ services:
       # Audit log: days to keep, and proxies whose X-Forwarded-For to believe.
       SERVERDASH_AUDIT_DAYS: "${SERVERDASH_AUDIT_DAYS:-365}"
       SERVERDASH_TRUSTED_PROXIES: "${SERVERDASH_TRUSTED_PROXIES:-}"
-      # Single sign-on (optional); see "Single sign-on" in the README.
+      # Single sign-on (optional); see docs/access.md.
       SERVERDASH_OIDC_ISSUER: "${SERVERDASH_OIDC_ISSUER:-}"
       SERVERDASH_OIDC_CLIENT_ID: "${SERVERDASH_OIDC_CLIENT_ID:-}"
       SERVERDASH_OIDC_CLIENT_SECRET: "${SERVERDASH_OIDC_CLIENT_SECRET:-}"
