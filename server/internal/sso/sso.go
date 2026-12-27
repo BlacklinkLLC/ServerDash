@@ -27,6 +27,7 @@ type Identity struct {
 	Email         string
 	EmailVerified bool
 	Name          string // a username or display name, if the provider sent one
+	Picture       string // the address of a profile picture, likewise
 }
 
 // Label is what to call the identity when nobody has named it yet.
@@ -47,6 +48,11 @@ type claims struct {
 	EmailVerified     any    `json:"email_verified"` // some providers send "true"
 	PreferredUsername string `json:"preferred_username"`
 	Name              string `json:"name"`
+	Picture           string `json:"picture"`
+	// Cloudflare Access puts the extra claims an admin asked for in here.
+	Custom struct {
+		Picture string `json:"picture"`
+	} `json:"custom"`
 }
 
 func (c claims) identity(issuer, subject string) Identity {
@@ -54,8 +60,27 @@ func (c claims) identity(issuer, subject string) Identity {
 	if id.Name == "" {
 		id.Name = clip(c.Name)
 	}
+	for _, p := range []string{c.Picture, c.Custom.Picture} {
+		// Some providers put the whole image in here instead.
+		if id.Picture == "" && strings.HasPrefix(p, "http") && len(p) <= 2048 {
+			id.Picture = p
+		}
+	}
 	id.EmailVerified = c.EmailVerified == true || c.EmailVerified == "true"
 	return id
+}
+
+// fill adds what c doesn't have yet.
+func (c *claims) fill(more claims) {
+	if c.Email == "" {
+		c.Email, c.EmailVerified = more.Email, more.EmailVerified
+	}
+	if c.PreferredUsername == "" && c.Name == "" {
+		c.PreferredUsername, c.Name = more.PreferredUsername, more.Name
+	}
+	if c.Picture == "" {
+		c.Picture = more.Picture
+	}
 }
 
 func clip(s string) string {
@@ -218,11 +243,12 @@ func (o *OIDC) Finish(ctx context.Context, f Flow, state, code string) (Identity
 	if idt.Subject == "" {
 		return Identity{}, errors.New("the ID token has no subject")
 	}
-	if c.Email == "" && p.UserInfoEndpoint() != "" {
-		// Many providers keep the email out of the ID token. It's only for
+	if (c.Email == "" || c.Picture == "") && p.UserInfoEndpoint() != "" {
+		// Many providers keep these out of the ID token. They're only for
 		// display, so a failure here doesn't matter.
-		if info, err := p.UserInfo(ctx, conf.TokenSource(ctx, tok)); err == nil && info.Subject == idt.Subject {
-			_ = info.Claims(&c)
+		var more claims
+		if info, err := p.UserInfo(ctx, conf.TokenSource(ctx, tok)); err == nil && info.Subject == idt.Subject && info.Claims(&more) == nil {
+			c.fill(more)
 		}
 	}
 	return c.identity(idt.Issuer, idt.Subject), nil

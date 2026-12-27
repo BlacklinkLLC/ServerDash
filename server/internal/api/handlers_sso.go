@@ -149,9 +149,12 @@ func (s *Server) userForIdentity(ctx context.Context, id sso.Identity) (store.Us
 		return user, err
 	}
 	if serr := s.store.SeenIdentity(ctx, store.Identity{
-		Issuer: id.Issuer, Subject: id.Subject, Email: id.Email, EmailVerified: id.EmailVerified, Name: id.Name,
+		Issuer: id.Issuer, Subject: id.Subject, Email: id.Email, EmailVerified: id.EmailVerified, Name: id.Name, Picture: id.Picture,
 	}); serr != nil {
 		log.Printf("sso: %v", serr)
+	}
+	if err == nil {
+		s.refreshAvatar(user, id.Issuer, id.Picture)
 	}
 	return user, err
 }

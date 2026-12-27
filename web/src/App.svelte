@@ -2,6 +2,7 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { api, setTargetNode } from './lib/api.js';
 	import { ranges } from './lib/charts/timeaxis.js';
+	import Avatar from './lib/Avatar.svelte';
 	import { applyAppearance, mergeSettings, resolveWidgetLayout } from './lib/preferences.js';
 	import SystemOverview from './lib/SystemOverview.svelte';
 	import ContainerList from './lib/ContainerList.svelte';
@@ -300,7 +301,7 @@
 			{/if}
 			<div class="user">
 				<button class="me" title="Your preferences" onclick={() => (page = 'preferences')}>
-					<span class="avatar"><Icon name="User" size={14} /></span>
+					<Avatar {user} />
 					<span class="who"><b>{user.username}</b><small>{user.roleName}</small></span>
 				</button>
 				<button class="btn subtle signout" title="Sign out" onclick={logout}><Icon name="Exit" size={13} /> <span>Sign out</span></button>
@@ -358,7 +359,7 @@
 		{:else if page === 'automations'}
 			<AutomationsView />
 		{:else if page === 'preferences'}
-			<PreferencesPanel {user} settings={globalSettings} {preferences} onpreferences={onPreferencesChange} />
+			<PreferencesPanel {user} onuser={setUser} settings={globalSettings} {preferences} onpreferences={onPreferencesChange} />
 		{:else if page === 'admin'}
 			<AdminPanel {user} settings={globalSettings} {preferences} section={adminSection} onsection={(id) => (adminSection = id)} onsettings={onBrandingChange} />
 		{/if}
@@ -497,16 +498,6 @@
 		background: none;
 		color: var(--text);
 		text-align: left;
-	}
-	.avatar {
-		width: 30px;
-		height: 30px;
-		display: grid;
-		place-items: center;
-		border-radius: 50%;
-		border: 1px solid var(--border-strong);
-		background: var(--accent-soft);
-		color: var(--accent-text);
 	}
 	.who {
 		display: flex;

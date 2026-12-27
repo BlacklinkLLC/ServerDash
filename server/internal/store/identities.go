@@ -18,7 +18,8 @@ type Identity struct {
 	Email         string
 	EmailVerified bool
 	Name          string
-	UserID        int64 // 0 while waiting
+	Picture       string // its address at the provider
+	UserID        int64  // 0 while waiting
 	Username      string
 	LastSeen      time.Time
 }
@@ -43,14 +44,14 @@ func (s *Store) UserByIdentity(ctx context.Context, issuer, subject string) (Use
 func (s *Store) SeenIdentity(ctx context.Context, i Identity) error {
 	now := time.Now().Unix()
 	_, err := s.DB.ExecContext(ctx, `
-		INSERT INTO identities (issuer, subject, email, email_verified, name, last_seen)
-		SELECT ?, ?, ?, ?, ?, ?
+		INSERT INTO identities (issuer, subject, email, email_verified, name, picture, last_seen)
+		SELECT ?, ?, ?, ?, ?, ?, ?
 		WHERE (SELECT COUNT(*) FROM identities WHERE user_id IS NULL) < ?
 			OR EXISTS (SELECT 1 FROM identities WHERE issuer = ? AND subject = ?)
 		ON CONFLICT (issuer, subject) DO UPDATE SET
-			email = excluded.email, email_verified = excluded.email_verified, name = excluded.name, last_seen = excluded.last_seen
+			email = excluded.email, email_verified = excluded.email_verified, name = excluded.name, picture = excluded.picture, last_seen = excluded.last_seen
 		WHERE last_seen <= excluded.last_seen - 60
-	`, i.Issuer, i.Subject, i.Email, boolToInt(i.EmailVerified), i.Name, now, maxPendingIdentities, i.Issuer, i.Subject)
+	`, i.Issuer, i.Subject, i.Email, boolToInt(i.EmailVerified), i.Name, i.Picture, now, maxPendingIdentities, i.Issuer, i.Subject)
 	return err
 }
 

@@ -70,7 +70,7 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 	}
 	auditOf(r).User, auditOf(r).Role = user.Username, string(user.Role)
 	auth.SetSessionCookie(w, r, sess)
-	writeJSON(w, http.StatusCreated, userResponse(user))
+	writeJSON(w, http.StatusCreated, s.userResponse(r.Context(), user))
 }
 
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
@@ -102,7 +102,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	auth.SetSessionCookie(w, r, sess)
-	writeJSON(w, http.StatusOK, userResponse(user))
+	writeJSON(w, http.StatusOK, s.userResponse(r.Context(), user))
 }
 
 func (s *Server) usernameExists(ctx context.Context, name string) bool {
@@ -140,7 +140,7 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, errNotAuthenticated)
 		return
 	}
-	writeJSON(w, http.StatusOK, userResponse(user))
+	writeJSON(w, http.StatusOK, s.userResponse(r.Context(), user))
 }
 
 type userDTO struct {
@@ -152,10 +152,16 @@ type userDTO struct {
 	// again on every request.
 	Permissions store.PermissionSet `json:"permissions"`
 	CreatedAt   string              `json:"createdAt"`
+	AvatarURL   string              `json:"avatarUrl,omitempty"`
 }
 
-func userResponse(u store.User) userDTO {
-	return userDTO{ID: u.ID, Username: u.Username, Role: string(u.Role), RoleName: u.RoleName, Permissions: u.Permissions, CreatedAt: u.CreatedAt.Format(timeFormat)}
+func (s *Server) userResponse(ctx context.Context, u store.User) userDTO {
+	a, _ := s.store.GetAvatar(ctx, u.ID)
+	return newUserDTO(u, a)
+}
+
+func newUserDTO(u store.User, a store.Avatar) userDTO {
+	return userDTO{ID: u.ID, Username: u.Username, Role: string(u.Role), RoleName: u.RoleName, Permissions: u.Permissions, CreatedAt: u.CreatedAt.Format(timeFormat), AvatarURL: avatarURL(u.ID, a)}
 }
 
 // normalizeCode makes setup-code entry forgiving: case, spaces, and the

@@ -4,16 +4,18 @@
 	import { applyAppearance, mergeSettings, pick, same } from './preferences.js';
 	import DashboardEditor from './settings/DashboardEditor.svelte';
 	import LookEditor from './settings/LookEditor.svelte';
+	import ProfileEditor from './settings/ProfileEditor.svelte';
 	import SaveBar from './settings/SaveBar.svelte';
 	import SideMenu from './SideMenu.svelte';
 
 	// settings: the server's defaults. preferences: only what this person chose.
-	let { user, settings, preferences, onpreferences } = $props();
+	let { user, settings, preferences, onpreferences, onuser } = $props();
 
 	const groups = [
 		{
 			name: 'Only for you',
 			items: [
+				{ id: 'profile', label: 'Profile', icon: 'User', about: 'How you appear on this server.' },
 				{ id: 'look', label: 'Look', icon: 'Palette', about: 'Colors, font and spacing, just for you.' },
 				{ id: 'dashboard', label: 'Dashboard', icon: 'Layout', about: 'What your dashboard shows, and how often it refreshes.' },
 			],
@@ -61,13 +63,13 @@
 
 <SideMenu label="Preferences" {groups} current={tab} onchoose={(id) => (tab = id)}>
 	<div class="stack">
-		<p class="muted">Saved to <b>{user.username}</b>, so it's the same on every device you sign in on. Nobody else's view changes.</p>
+		{#if tab === 'profile'}<ProfileEditor {user} {onuser} />{:else}<p class="muted">Saved to <b>{user.username}</b>, so it's the same on every device you sign in on. Nobody else's view changes.</p>{/if}
 		{#if tab === 'look'}
 			<LookEditor bind:value={() => draft, edit} defaults={settings} />
-		{:else}
+		{:else if tab === 'dashboard'}
 			<DashboardEditor bind:value={() => draft, edit} defaults={settings} catalog={settings.widgetCatalog} />
 		{/if}
-		{#if choices}
+		{#if choices && tab !== 'profile'}
 			<p class="muted">Whatever you haven't changed follows the server defaults. <button class="undo" disabled={busy} onclick={resetAll}>Use the defaults for everything</button></p>
 		{/if}
 		<SaveBar {dirty} {busy} {error} done={saved} onsave={save} ondiscard={() => edit({ ...preferences })} />

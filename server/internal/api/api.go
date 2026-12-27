@@ -40,6 +40,7 @@ type Server struct {
 	routes         *auditedMux
 	anon           anonLimit
 	accessSeen     sync.Map // identity -> when its sign-in was last logged
+	avatarSeen     sync.Map // user id -> when their picture was last fetched
 	trustedProxies []netip.Prefix
 	agent          *cluster.Agent
 	plugins        *plugins.Manager
@@ -126,6 +127,14 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("PUT /api/users/{id}/role", store.PermUsersManage, s.handleSetUserRole)
 	mux.HandleFunc("PUT /api/users/{id}/password", store.PermUsersManage, s.handleSetUserPassword)
 	mux.HandleFunc("DELETE /api/users/{id}", store.PermUsersManage, s.handleDeleteUser)
+
+	// --- Profile pictures ---
+	mux.HandleFunc("GET /api/users/{id}/avatar", anyUser, s.handleGetAvatar)
+	mux.HandleFunc("DELETE /api/users/{id}/avatar", store.PermUsersManage, s.handleRemoveAvatar)
+	mux.HandleFunc("GET /api/profile/avatar", anyUser, s.handleProfileAvatar)
+	mux.HandleFunc("PUT /api/profile/avatar", anyUser, s.handleUploadAvatar)
+	mux.HandleFunc("DELETE /api/profile/avatar", anyUser, s.handleRemoveOwnAvatar)
+	mux.HandleFunc("POST /api/profile/avatar/sign-in", anyUser, s.handleUseSignInAvatar)
 
 	// --- System / runtime ---
 	mux.HandleFunc("GET /api/system", anyUser, s.handleSystem)

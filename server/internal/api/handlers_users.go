@@ -15,6 +15,11 @@ func (s *Server) handleListUsers(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
+	avatars, err := s.store.Avatars(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
 	type listed struct {
 		userDTO
 		Manageable bool `json:"manageable"` // see (*Server).manageable
@@ -22,7 +27,7 @@ func (s *Server) handleListUsers(w http.ResponseWriter, r *http.Request) {
 	actor, _ := auth.UserFromContext(r.Context())
 	out := make([]listed, 0, len(users))
 	for _, u := range users {
-		out = append(out, listed{userResponse(u), actor.Permissions.Covers(u.Permissions)})
+		out = append(out, listed{newUserDTO(u, avatars[u.ID]), actor.Permissions.Covers(u.Permissions)})
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -54,7 +59,7 @@ func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, userResponse(user))
+	writeJSON(w, http.StatusCreated, s.userResponse(r.Context(), user))
 }
 
 type setRoleRequest struct {

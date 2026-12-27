@@ -236,6 +236,11 @@ export const api = {
 	preferences: () => request('/api/preferences'),
 	updatePreferences: (patch) => put('/api/preferences', patch),
 	resetPreferences: () => del('/api/preferences'),
+	profileAvatar: () => request('/api/profile/avatar'),
+	uploadAvatar: (blob) => request('/api/profile/avatar', { method: 'PUT', body: blob, headers: { 'Content-Type': blob.type } }),
+	removeAvatar: () => del('/api/profile/avatar'),
+	useSignInAvatar: () => post('/api/profile/avatar/sign-in'),
+	removeUserAvatar: (id) => del(`/api/users/${id}/avatar`),
 
 	// --- Settings / branding / appearance ---
 	settings: () => request('/api/settings'),

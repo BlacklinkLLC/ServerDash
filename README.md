@@ -135,6 +135,7 @@ Removing a node revokes its secret; it keeps running standalone until it joins a
 - Session-cookie login, forced first-run admin setup, and roles with permissions, including your own
 - An admin area with an overview of what needs attention, and server-wide branding, default look and dashboard layout
 - Per-user preferences: everyone picks their own theme (or makes one), accent color, font, spacing, corners, background, refresh speed and widget order, saved to their account
+- [Profile pictures](#profile-pictures), taken from the single sign-on account or uploaded
 - The ServerDash/Blacklink Enterprise footer is intentional and cannot be hidden or edited from settings
 - [Self-update](#self-update): check for upstream changes and redeploy from the Admin panel
 
@@ -229,6 +230,14 @@ If Access already protects your dashboard, ServerDash can use its sign-in instea
 3. Press **Link to my account**, so Access signs you in as yourself.
 
 ServerDash checks the signature, issuer, audience and expiry of the token Access adds to each request, so sending the header yourself from inside your network does nothing. Signing out also signs you out of Access.
+
+### Profile pictures
+
+If the provider has a picture of someone, ServerDash uses it for their account. With OpenID Connect that works by itself when the provider sends the standard `picture` claim, as Google does. Cloudflare Access leaves it out unless you ask for it: in the Zero Trust dashboard, edit your identity provider and add `picture` under **OIDC Claims**.
+
+Anyone can upload a different picture or remove theirs under **Preferences → Profile**, and signing in never overrides that choice. Someone's picture is only visible to them and to people who can manage users.
+
+ServerDash downloads the picture itself, so browsers never contact the provider for it. It accepts PNG, JPEG, GIF and WebP up to 1 MB, and it won't open addresses on your private network unless they belong to the provider. Pictures are stored in the database and aren't copied to replicas.
 
 ### Good to know
 

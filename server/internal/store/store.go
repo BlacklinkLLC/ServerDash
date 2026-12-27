@@ -53,6 +53,15 @@ CREATE TABLE IF NOT EXISTS identities (
 	UNIQUE (issuer, subject)
 );
 
+-- Profile pictures. source is upload, sso, or none when it was removed.
+CREATE TABLE IF NOT EXISTS user_avatars (
+	user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+	source  TEXT NOT NULL,
+	type    TEXT NOT NULL,
+	data    BLOB NOT NULL,
+	version INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS nicknames (
 	runtime      TEXT NOT NULL,
 	resource_key TEXT NOT NULL,
@@ -257,6 +266,8 @@ var columnMigrations = []struct{ table, column, ddl string }{
 	{"workflows", "options", `ALTER TABLE workflows ADD COLUMN options TEXT NOT NULL DEFAULT ''`},
 	// A role other than the original three; see effectiveRole.
 	{"users", "custom_role", `ALTER TABLE users ADD COLUMN custom_role TEXT NOT NULL DEFAULT ''`},
+	// The address of the profile picture at the provider.
+	{"identities", "picture", `ALTER TABLE identities ADD COLUMN picture TEXT NOT NULL DEFAULT ''`},
 }
 
 func addColumns(db *sql.DB) error {

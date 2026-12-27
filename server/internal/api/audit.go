@@ -61,6 +61,7 @@ var auditRules = map[string]auditRule{
 	"PUT /api/users/{id}/role":          {action: "user.role", target: userTarget, body: []string{"role"}},
 	"PUT /api/users/{id}/password":      {action: "user.password", target: userTarget},
 	"DELETE /api/users/{id}":            {action: "user.delete", target: userTarget},
+	"DELETE /api/users/{id}/avatar":     {action: "user.picture-remove", target: userTarget},
 	"POST /api/roles":                   {action: "user.role-create", body: []string{"name"}},
 	"PUT /api/roles/{id}":               {action: "user.role-update", target: roleTarget},
 	"DELETE /api/roles/{id}":            {action: "user.role-delete", target: roleTarget},
@@ -139,9 +140,12 @@ var auditRules = map[string]auditRule{
 
 // notAudited lists the changing routes left out on purpose.
 var notAudited = map[string]string{
-	"POST /api/cluster/heartbeat": "sent by every node every few seconds",
-	"PUT /api/preferences":        "someone's own theme and layout",
-	"DELETE /api/preferences":     "someone's own theme and layout",
+	"POST /api/cluster/heartbeat":      "sent by every node every few seconds",
+	"PUT /api/preferences":             "someone's own theme and layout",
+	"DELETE /api/preferences":          "someone's own theme and layout",
+	"PUT /api/profile/avatar":          "someone's own picture",
+	"DELETE /api/profile/avatar":       "someone's own picture",
+	"POST /api/profile/avatar/sign-in": "someone's own picture",
 	// Recorded by auditProxy, which knows what was asked of the node.
 	"/api/cluster/nodes/{id}/proxy/{path...}": "handled separately",
 }

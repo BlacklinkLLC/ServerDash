@@ -46,6 +46,11 @@ var (
 		"GET /api/preferences",
 		"PUT /api/preferences",
 		"DELETE /api/preferences",
+		"GET /api/users/{id}/avatar",
+		"GET /api/profile/avatar",
+		"PUT /api/profile/avatar",
+		"DELETE /api/profile/avatar",
+		"POST /api/profile/avatar/sign-in",
 	}
 	operatorRoutes = []string{
 		"GET /api/services",

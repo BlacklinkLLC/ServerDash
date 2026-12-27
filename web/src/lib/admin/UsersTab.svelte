@@ -1,5 +1,6 @@
 <script>
 	import { api } from '../api.js';
+	import Avatar from '../Avatar.svelte';
 	import Icon from '../Icon.svelte';
 	import { isPowerful } from '../roles.js';
 
@@ -70,6 +71,16 @@
 		}
 	}
 
+	async function removePicture(u) {
+		if (!confirm(`Remove the picture of ${u.username}?`)) return;
+		try {
+			await api.removeUserAvatar(u.id);
+			await load();
+		} catch (e) {
+			error = e.message;
+		}
+	}
+
 	async function remove(u) {
 		if (!confirm(`Delete user "${u.username}"? This can't be undone.`)) return;
 		try {
@@ -124,7 +135,7 @@
 	<div class="set-card">
 		{#each shown as u (u.id)}
 			<div class="set-row">
-				<span class="initial" aria-hidden="true">{u.username.charAt(0).toUpperCase()}</span>
+				<Avatar user={u} size={34} />
 				<div class="what">{u.username}{#if u.id === currentUserId}&nbsp;<span class="muted">(you)</span>{/if} <small>Added {new Date(u.createdAt).toLocaleDateString()}</small></div>
 				<div class="control">
 					{#if u.id === currentUserId || !u.manageable}
@@ -136,6 +147,9 @@
 					{/if}
 					{#if u.manageable}
 						<button class="btn subtle" onclick={() => ((resettingFor = u), (resetPassword = ''))}>Reset password</button>
+					{/if}
+					{#if u.manageable && u.avatarUrl && u.id !== currentUserId}
+						<button class="btn subtle" onclick={() => removePicture(u)}>Remove picture</button>
 					{/if}
 					{#if u.manageable && u.id !== currentUserId}
 						<button class="btn danger" onclick={() => remove(u)}>Delete</button>
@@ -162,16 +176,6 @@
 <style>
 	.stack .toolbar {
 		margin: 0;
-	}
-	.initial {
-		display: grid;
-		place-items: center;
-		width: 34px;
-		height: 34px;
-		border-radius: 50%;
-		background: var(--accent-soft);
-		color: var(--accent-text);
-		font-weight: 600;
 	}
 	.reset {
 		background: var(--sur2);
