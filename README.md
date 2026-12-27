@@ -193,7 +193,7 @@ If none of these fit, make your own role under **Admin → Roles**: start a new 
 
 ServerDash can sign people in through an OpenID Connect provider (Authentik, Keycloak, Google, Entra ID and others), through Cloudflare Access, or both. Both are off by default. Set them up under **Admin → Single sign-on**; changes work right away, without a restart. Signing in with a local username and password always keeps working.
 
-**Nobody new gets in automatically.** The first time someone signs in through SSO, they appear under **Admin → Single sign-on**. An admin approves them with a role, or links them to an existing account. People are recognized by the provider's permanent ID for them (issuer and subject), never by email or username, so nobody can take over an account by having a matching email.
+**Nobody new gets in automatically.** The first time someone signs in through SSO, they appear under **Admin → Single sign-on**. Meanwhile they see a page that says they're waiting, and it lets them in by itself once they're approved. An admin approves them with a role, or links them to an existing account. People are recognized by the provider's permanent ID for them (issuer and subject), never by email or username, so nobody can take over an account by having a matching email.
 
 ### OpenID Connect
 

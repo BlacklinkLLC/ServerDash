@@ -35,6 +35,7 @@ type Server struct {
 	history    *history.Recorder
 	alerts     *alerts.Manager
 	sso        *sso.Manager
+	waiting    waitingRoom
 
 	routes         *auditedMux
 	anon           anonLimit

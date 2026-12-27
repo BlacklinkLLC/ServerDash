@@ -28,24 +28,38 @@ func signInPage(w http.ResponseWriter, r *http.Request, code string) {
 	http.Redirect(w, r, "/?sso="+code, http.StatusSeeOther)
 }
 
-// handleAuthProviders tells the sign-in page what it can offer.
+// ssoPending is a visitor a provider vouches for, but no admin has approved.
+type ssoPending struct {
+	Name string `json:"name"` // their own email or name
+	Via  string `json:"via"`  // access | oidc
+	// Approved means signing in again will work now.
+	Approved bool `json:"approved"`
+}
+
+// handleAuthProviders tells the sign-in page what it can offer. The waiting
+// page keeps asking, so this must not add anyone to the admin's list:
+// otherwise a dismissed request would come straight back.
 func (s *Server) handleAuthProviders(w http.ResponseWriter, r *http.Request) {
 	out := struct {
-		OIDC string `json:"oidc,omitempty"` // button label
-		// AccessPending is the visitor's own email or name, when Cloudflare
-		// Access vouches for them but no admin has approved them yet.
-		AccessPending string `json:"accessPending,omitempty"`
+		OIDC    string      `json:"oidc,omitempty"` // button label
+		Pending *ssoPending `json:"pending,omitempty"`
 	}{}
+	approved := func(id sso.Identity) bool {
+		_, err := s.store.UserByIdentity(r.Context(), id.Issuer, id.Subject)
+		return err == nil
+	}
 	if o := s.sso.OIDC(); o != nil {
 		out.OIDC = o.Name()
-	}
-	if a := s.sso.Access(); a != nil {
-		if id, ok, _ := a.Identify(r); ok {
-			if _, err := s.store.UserByIdentity(r.Context(), id.Issuer, id.Subject); errors.Is(err, store.ErrNotFound) {
-				out.AccessPending = id.Label()
-			}
+		if id, ok := s.waiting.find(r); ok {
+			out.Pending = &ssoPending{id.Label(), "oidc", approved(id)}
 		}
 	}
+	if a := s.sso.Access(); a != nil && out.Pending == nil {
+		if id, ok, _ := a.Identify(r); ok {
+			out.Pending = &ssoPending{id.Label(), "access", approved(id)}
+		}
+	}
+	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, out)
 }
 
@@ -106,6 +120,9 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 	entry.Target = id.Label()
 	if errors.Is(err, store.ErrNotFound) {
 		entry.Result, entry.Detail = store.AuditDenied, "OIDC, waiting for approval"
+		if token, ok := s.waiting.add(id); ok {
+			setWaitingCookie(w, r, token)
+		}
 		signInPage(w, r, "pending")
 		return
 	}
@@ -119,6 +136,7 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	entry.User, entry.Role, entry.Result = user.Username, string(user.Role), store.AuditSuccess
+	setWaitingCookie(w, r, "")
 	auth.SetSessionCookie(w, r, sess)
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }

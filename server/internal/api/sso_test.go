@@ -374,3 +374,77 @@ func TestAdminSeesTheirOwnAccessIdentity(t *testing.T) {
 		t.Errorf("a forged token was believed: %+v", v.You)
 	}
 }
+
+func TestWaitingForApproval(t *testing.T) {
+	s, p, ctx := testServer(t), newProvider(t), context.Background()
+	o, err := sso.NewOIDC(sso.OIDCConfig{Issuer: p.URL, ClientID: "client", RedirectURL: "http://localhost/api/auth/oidc/callback"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.SetSSO(sso.Fixed(o, nil))
+	h := s.Routes()
+	cookie := func(res *http.Response) *http.Cookie {
+		for _, c := range res.Cookies() {
+			if c.Name == waitingCookie {
+				return c
+			}
+		}
+		t.Fatal("no waiting cookie")
+		return nil
+	}
+	ask := func(path, token string) (int, string) {
+		r := httptest.NewRequest("GET", path, nil)
+		r.AddCookie(&http.Cookie{Name: waitingCookie, Value: token})
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code, w.Body.String()
+	}
+
+	c := cookie(p.signIn(t, h, nil))
+	if !c.HttpOnly {
+		t.Error("scripts can read the cookie")
+	}
+	if _, body := ask("/api/auth/providers", c.Value); !strings.Contains(body, `"name":"admin@example.com","via":"oidc","approved":false`) {
+		t.Errorf("while waiting: %s", body)
+	}
+	for _, token := range []string{"", "guess"} {
+		if _, body := ask("/api/auth/providers", token); strings.Contains(body, "pending") {
+			t.Errorf("token %q: %s", token, body)
+		}
+	}
+	// Asking again doesn't bring back a request an admin dismissed.
+	list, _ := s.store.ListIdentities(ctx)
+	if err := s.store.DeleteIdentity(ctx, list[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	ask("/api/auth/providers", c.Value)
+	if list, _ := s.store.ListIdentities(ctx); len(list) != 0 {
+		t.Errorf("a dismissed request came back: %+v", list)
+	}
+
+	first := c.Value
+	c = cookie(p.signIn(t, h, nil))
+	if _, body := ask("/api/auth/providers", first); strings.Contains(body, "pending") {
+		t.Error("the same person is waiting twice")
+	}
+	list, _ = s.store.ListIdentities(ctx)
+	if _, err := s.store.ApproveIdentity(ctx, list[0].ID, store.RoleViewer); err != nil {
+		t.Fatal(err)
+	}
+	if _, body := ask("/api/auth/providers", c.Value); !strings.Contains(body, `"approved":true`) {
+		t.Errorf("once approved: %s", body)
+	}
+	if code, _ := ask("/api/auth/me", c.Value); code != http.StatusUnauthorized {
+		t.Errorf("the waiting cookie signed someone in: %d", code)
+	}
+	if res := p.signIn(t, h, nil); session(res) == nil || cookie(res).MaxAge >= 0 {
+		t.Error("signing in should give a session and remove the waiting cookie")
+	}
+
+	var q waitingRoom
+	for i := range maxWaiting + 5 {
+		if _, ok := q.add(sso.Identity{Subject: fmt.Sprint(i)}); ok != (i < maxWaiting) {
+			t.Fatalf("person %d: %v", i, ok)
+		}
+	}
+}

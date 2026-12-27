@@ -1,6 +1,7 @@
 <script>
 	import { api } from './api.js';
 	import BrandLogo from './BrandLogo.svelte';
+	import WaitingPage from './WaitingPage.svelte';
 
 	let { branding, onready } = $props();
 
@@ -9,22 +10,28 @@
 	let error = $state(null);
 	let submitting = $state(false);
 	let providers = $state({});
+	let loaded = $state(false);
+	let waiting = $state(false); // signed in elsewhere, but not approved here
 
 	const ssoMessages = {
-		pending: "Your account isn't approved yet. An admin can approve it under Admin → Single sign-on.",
 		cancelled: 'Sign-in was cancelled.',
 		expired: 'That sign-in expired. Please try again.',
 		unavailable: "The sign-in provider can't be reached. Try again, or use your password.",
 		failed: 'Sign-in failed. The ServerDash log has the reason.',
 	};
 	const code = new URLSearchParams(window.location.search).get('sso');
-	if (code) {
-		error = ssoMessages[code] ?? ssoMessages.failed;
-		window.history.replaceState(null, '', window.location.pathname);
-	}
+	if (code === 'pending') waiting = true;
+	else if (code) error = ssoMessages[code] ?? ssoMessages.failed;
+	if (code) window.history.replaceState(null, '', window.location.pathname);
 	api.authProviders()
-		.then((p) => (providers = p))
-		.catch(() => {});
+		.then((p) => {
+			providers = p;
+			// After an error, the form is where the message is.
+			if (p.pending && !p.pending.approved && !error) waiting = true;
+		})
+		.catch(() => {})
+		// Until then it isn't clear which page to show.
+		.finally(() => (loaded = true));
 
 	async function submit(e) {
 		e.preventDefault();
@@ -41,39 +48,45 @@
 	}
 </script>
 
-<div class="wrap">
-	<div class="center">
-		<form class="auth-card" onsubmit={submit}>
-			<div class="brand">
-				<BrandLogo {branding} size={Math.max(28, (branding?.logoHeight ?? 22) * 1.5)} />
-				<h1>{branding?.appName ?? 'ServerDash'}</h1>
-			</div>
-			<p class="subtitle">{branding?.loginMessage || 'Sign in to continue.'}</p>
+{#if !loaded}
+	<div class="wrap"></div>
+{:else if waiting}
+	<WaitingPage {branding} pending={providers.pending} {onready} onback={() => (waiting = false)} />
+{:else}
+	<div class="wrap">
+		<div class="center">
+			<form class="auth-card" onsubmit={submit}>
+				<div class="brand">
+					<BrandLogo {branding} size={Math.max(28, (branding?.logoHeight ?? 22) * 1.5)} />
+					<h1>{branding?.appName ?? 'ServerDash'}</h1>
+				</div>
+				<p class="subtitle">{branding?.loginMessage || 'Sign in to continue.'}</p>
 
-			{#if providers.accessPending}
-				<p class="notice">Cloudflare Access signed you in as <strong>{providers.accessPending}</strong>, but an admin still has to approve you under Admin → Single sign-on.</p>
-			{/if}
-			{#if error}
-				<p class="error">{error}</p>
-			{/if}
+				{#if error}
+					<p class="error">{error}</p>
+				{/if}
 
-			<label>
-				Username
-				<input bind:value={username} autocomplete="username" required autofocus />
-			</label>
-			<label>
-				Password
-				<input type="password" bind:value={password} autocomplete="current-password" required />
-			</label>
+				<label>
+					Username
+					<input bind:value={username} autocomplete="username" required autofocus />
+				</label>
+				<label>
+					Password
+					<input type="password" bind:value={password} autocomplete="current-password" required />
+				</label>
 
-			<button class="btn primary" type="submit" disabled={submitting}>{submitting ? 'Signing in…' : 'Sign in'}</button>
-			{#if providers.oidc}
-				<a class="btn subtle sso" href="/api/auth/oidc/login">Sign in with {providers.oidc}</a>
-			{/if}
-		</form>
+				<button class="btn primary" type="submit" disabled={submitting}>{submitting ? 'Signing in…' : 'Sign in'}</button>
+				{#if providers.oidc}
+					<a class="btn subtle sso" href="/api/auth/oidc/login">Sign in with {providers.oidc}</a>
+				{/if}
+				{#if providers.pending && !providers.pending.approved}
+					<button class="link" type="button" onclick={() => (waiting = true)}>Back to waiting for approval</button>
+				{/if}
+			</form>
+		</div>
+		<footer>{branding?.footerText || `${branding?.appName ?? 'ServerDash'} · ©${new Date().getFullYear()}`}</footer>
 	</div>
-	<footer>{branding?.footerText || `${branding?.appName ?? 'ServerDash'} · ©${new Date().getFullYear()}`}</footer>
-</div>
+{/if}
 
 <style>
 	.wrap {
@@ -136,10 +149,15 @@
 		text-align: center;
 		text-decoration: none;
 	}
-	.notice {
-		margin: 0;
-		font-size: 13px;
-		overflow-wrap: anywhere;
+	.link {
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--muted-strong);
+		font: inherit;
+		font-size: 12px;
+		text-decoration: underline;
+		text-underline-offset: 3px;
 	}
 	.error {
 		margin: 0;
