@@ -5,7 +5,7 @@
 	import AccessForm from './AccessForm.svelte';
 	import SsoPeople from './SsoPeople.svelte';
 
-	let { currentUserId } = $props();
+	let { currentUserId, onpeople } = $props();
 
 	let data = $state(null);
 	let error = $state(null);
@@ -37,7 +37,7 @@
 </script>
 
 <div class="sso">
-	<p class="intro">Let people sign in with an account they already have. Nobody new gets in until an admin approves them, and passwords keep working.</p>
+	<p class="intro">Nobody new gets in until an admin approves them, and passwords keep working.</p>
 
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
 
@@ -49,7 +49,7 @@
 	{/if}
 
 	{#if can('users.manage')}
-		<SsoPeople bind:this={people} />
+		<SsoPeople bind:this={people} {onpeople} />
 	{/if}
 
 	{#if data}

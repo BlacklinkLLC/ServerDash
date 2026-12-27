@@ -1,6 +1,7 @@
 <script>
 	import { api } from './api.js';
-	import { applyAccentColor } from './color.js';
+	import { applyAppearance } from './preferences.js';
+	import { accents } from './settings/options.js';
 	import BrandLogo from './BrandLogo.svelte';
 	import Icon from './Icon.svelte';
 
@@ -30,7 +31,6 @@
 	let appName = $state(branding?.appName ?? 'ServerDash');
 	let accentColor = $state(branding?.accentColor ?? '#ffb020');
 	let theme = $state(branding?.theme ?? 'dark');
-	const presets = ['#ffb020', '#55b5ff', '#65db93', '#b18cff', '#ff6f9c', '#ff7a45', '#2dd4bf'];
 	const themes = [
 		{ id: 'dark', label: 'Dark', swatch: '#08080f' },
 		{ id: 'midnight', label: 'Midnight', swatch: '#050b18' },
@@ -38,8 +38,7 @@
 		{ id: 'light', label: 'Light', swatch: '#f4f4f8' },
 	];
 	$effect(() => {
-		document.documentElement.dataset.theme = theme;
-		applyAccentColor(accentColor);
+		applyAppearance({ ...branding, theme, accentColor });
 	});
 
 	// --- Cluster ---
@@ -150,7 +149,7 @@
 					<label>
 						Accent color
 						<div class="presets">
-							{#each presets as c}
+							{#each accents as c}
 								<button type="button" class="preset" class:on={accentColor === c} style="background: {c}" aria-label="Use {c}" onclick={() => (accentColor = c)}></button>
 							{/each}
 							<input type="color" bind:value={accentColor} aria-label="Custom color" />
@@ -301,7 +300,7 @@
 	.stepper li.done span,
 	.stepper li.current span {
 		background: var(--accent);
-		color: #1f1400;
+		color: var(--accent-ink);
 	}
 	form {
 		display: flex;

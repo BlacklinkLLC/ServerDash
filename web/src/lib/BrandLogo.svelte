@@ -22,7 +22,7 @@
 		flex-shrink: 0;
 		border-radius: 8px;
 		background: var(--accent);
-		color: #1f1400;
+		color: var(--accent-ink);
 		font-family: var(--font-display);
 		font-weight: 800;
 	}

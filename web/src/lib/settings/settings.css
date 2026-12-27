@@ -1,0 +1,75 @@
+/* Shared by the Admin and Preferences pages. All of it sits under .tools,
+   which the side menu puts around every page. */
+.tools .stack { display: grid; gap: 16px; max-width: 860px; }
+.tools .stack.wide { max-width: none; }
+.tools .stack :is(p, h3) { margin: 0; }
+
+.tools .set-card {
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	background: var(--surface);
+	min-width: 0;
+}
+.tools .set-card > header { margin: 0; padding: 16px 18px 0; }
+.tools .set-card > header h3 { font-size: 15px; }
+.tools .set-card > header p { margin-top: 4px; font-size: 12px; line-height: 1.5; }
+.tools .set-card > .pad { padding: 16px 18px; }
+
+/* One setting: what it is on the left, the control on the right. */
+.tools .set-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px 20px;
+	padding: 14px 18px;
+}
+.tools .set-row + .set-row { border-top: 1px solid var(--border); }
+.tools .set-row > .what { flex: 1 1 210px; min-width: 0; font-size: 13px; }
+.tools .set-row > .what small { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.tools .set-row > .control { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tools .set-row input[type='number'] { width: 78px; }
+.tools .warn-text { color: var(--warning); }
+
+/* "Yours" next to something that differs from the server's default. */
+.tools .undo {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--accent-text);
+	font-size: 12px;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+.tools .undo:disabled { opacity: 0.5; }
+
+.tools input.switch {
+	appearance: none;
+	flex: none;
+	position: relative;
+	width: 38px;
+	height: 22px;
+	margin: 0;
+	padding: 0;
+	border: 1px solid var(--border2);
+	border-radius: 999px;
+	background: var(--sur3);
+	cursor: pointer;
+}
+.tools input.switch::after {
+	content: '';
+	position: absolute;
+	left: 3px;
+	top: 3px;
+	width: 14px;
+	height: 14px;
+	border-radius: 50%;
+	background: var(--muted-strong);
+	transition: translate 0.15s ease;
+}
+.tools input.switch:checked { border-color: var(--accent); background: var(--accent); }
+.tools input.switch:checked::after { translate: 16px 0; background: var(--accent-ink); }
+.tools input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+	.tools input.switch::after { transition: none; }
+}

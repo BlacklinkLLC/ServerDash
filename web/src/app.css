@@ -1,7 +1,8 @@
 /* Design tokens from the NOVA design
    system — dark-first, amber accent, Syne headings + Google Sans UI type,
    with the system monospace reserved for code, logs, and terminals. */
-:root {
+:root,
+[data-theme] {
 	color-scheme: dark;
 	--bg: #08080f;
 	--surface: #0f0f1a;
@@ -28,6 +29,13 @@
 	--danger-soft: rgba(255, 111, 113, 0.12);
 	--shadow: 0 28px 70px rgba(0, 0, 0, 0.34);
 	--card-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+	--accent-ink: #1f1504;
+	--accent-hover: #ffc04d;
+	--accent-text: var(--accent);
+	--accent-badge: color-mix(in srgb, var(--accent) 50%, white);
+	--danger-ink: #ffd2d8;
+}
+:root {
 	--radius: 13px;
 	--font-display: 'Syne', system-ui, sans-serif;
 	--font-sans: 'Google Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -36,9 +44,32 @@
 	--font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
 }
 
-/* Themes: each overrides surface/ink tokens only; the accent stays the
-   admin's chosen brand color across all of them. */
-:root[data-theme='midnight'] {
+/* Themes: each overrides surface/ink tokens only; the accent is chosen
+   separately. They work on any element, so a preview can show another theme.
+   A new one also goes in lib/settings/options.js and the server's validThemes. */
+[data-theme='graphite'] {
+	--bg: #121212;
+	--surface: #1a1a1a;
+	--sur2: #212121;
+	--sur3: #292929;
+	--border: #2c2c2c;
+	--border2: #3a3a3a;
+	--text: #ececec;
+	--muted: #7c7c7c;
+	--muted-strong: #cfcfcf;
+}
+[data-theme='contrast'] {
+	--bg: #000000;
+	--surface: #000000;
+	--sur2: #101010;
+	--sur3: #1c1c1c;
+	--border: #6a6a6a;
+	--border2: #8c8c8c;
+	--text: #ffffff;
+	--muted: #c4c4c4;
+	--muted-strong: #f0f0f0;
+}
+[data-theme='midnight'] {
 	--bg: #050b18;
 	--surface: #0a1426;
 	--sur2: #0f1b31;
@@ -48,7 +79,7 @@
 	--muted: #5d6f92;
 	--muted-strong: #c3cde3;
 }
-:root[data-theme='terminal'] {
+[data-theme='terminal'] {
 	--bg: #030503;
 	--surface: #070b07;
 	--sur2: #0c120c;
@@ -59,7 +90,8 @@
 	--muted: #4f6a4f;
 	--muted-strong: #b5d8b5;
 }
-:root[data-theme='light'] {
+[data-theme='light'],
+[data-theme='paper'] {
 	color-scheme: light;
 	--bg: #f4f4f8;
 	--surface: #ffffff;
@@ -77,11 +109,26 @@
 	--shadow: 0 10px 30px rgba(20, 20, 40, 0.08);
 	--card-shadow: 0 10px 30px rgba(20, 20, 40, 0.08);
 }
-:root[data-theme='light'] .btn {
-	background: var(--surface);
+[data-theme='paper'] {
+	--bg: #f3ede1;
+	--surface: #fbf7ee;
+	--sur2: #f1eadb;
+	--sur3: #e8dfcc;
+	--border: #e2d8c3;
+	--border2: #cfc2a8;
+	--text: #2b2418;
+	--muted: #7a6d57;
+	--muted-strong: #4a3f2e;
 }
-:root[data-theme='light'] .btn.danger {
-	color: var(--danger);
+/* Bright accents are too pale for text on a light page. */
+[data-theme='light'],
+[data-theme='paper'] {
+	--accent-text: color-mix(in srgb, var(--accent) 50%, var(--text));
+	--accent-badge: var(--accent-text);
+	--danger-ink: var(--danger);
+}
+:root:is([data-theme='light'], [data-theme='paper']) .btn:not(.primary, .danger, .subtle) {
+	background: var(--surface);
 }
 :root[data-density='compact'] body {
 	font-size: 12px;
@@ -89,22 +136,26 @@
 :root[data-density='compact'] table.token-table td {
 	padding: 6px 12px;
 }
-:root[data-font='classic'] {
+[data-font='modern'] {
+	--font-display: 'Syne', system-ui, sans-serif;
+	--font-sans: 'Google Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+[data-font='classic'] {
 	--font-display: Georgia, 'Times New Roman', serif;
 	--font-sans: Georgia, 'Times New Roman', serif;
 }
-:root[data-font='rounded'] {
+[data-font='rounded'] {
 	--font-display: 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif;
 	--font-sans: 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif;
 }
-:root[data-font='mono'] {
+[data-font='mono'] {
 	--font-display: var(--font-mono);
 	--font-sans: var(--font-mono);
 }
-:root[data-radius='sharp'] { --radius: 0px; }
-:root[data-radius='soft'] { --radius: 6px; }
-:root[data-radius='default'] { --radius: 13px; }
-:root[data-radius='round'] { --radius: 22px; }
+[data-radius='sharp'] { --radius: 0px; }
+[data-radius='soft'] { --radius: 6px; }
+[data-radius='default'] { --radius: 13px; }
+[data-radius='round'] { --radius: 22px; }
 :root[data-radius='sharp'] .panel,
 :root[data-radius='sharp'] .btn,
 :root[data-radius='sharp'] input,
@@ -121,11 +172,11 @@
 :root[data-radius='round'] select,
 :root[data-radius='round'] textarea { border-radius: 18px; }
 :root[data-pattern='grid'] body {
-	background-image: linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+	background-image: linear-gradient(color-mix(in srgb, var(--text) 3%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--text) 3%, transparent) 1px, transparent 1px);
 	background-size: 32px 32px;
 }
 :root[data-pattern='dots'] body {
-	background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+	background-image: radial-gradient(color-mix(in srgb, var(--text) 7%, transparent) 1px, transparent 1px);
 	background-size: 22px 22px;
 }
 :root[data-pattern='radiant'] body {
@@ -245,11 +296,11 @@ pre {
 .btn.primary {
 	background: var(--accent);
 	border-color: var(--accent);
-	color: #1f1400;
+	color: var(--accent-ink);
 	font-weight: 700;
 }
 .btn.primary:hover:not(:disabled) {
-	background: #ffc04d;
+	background: var(--accent-hover);
 }
 .btn.subtle {
 	background: var(--sur2);
@@ -263,7 +314,7 @@ pre {
 .btn.danger {
 	border-color: var(--border-danger);
 	background: var(--danger-soft);
-	color: #ffd2d8;
+	color: var(--danger-ink);
 }
 .btn.danger:hover:not(:disabled) {
 	background: rgba(255, 111, 113, 0.2);
@@ -284,9 +335,9 @@ pre {
 	border: 1px solid transparent;
 }
 .badge-pill.accent {
-	background: rgba(255, 176, 32, 0.08);
-	border-color: rgba(255, 176, 32, 0.2);
-	color: #ffd58a;
+	background: var(--accent-glow);
+	border-color: var(--border-strong);
+	color: var(--accent-badge);
 }
 .badge-pill.success {
 	background: rgba(101, 219, 147, 0.15);
@@ -296,7 +347,7 @@ pre {
 .badge-pill.danger {
 	background: var(--danger-soft);
 	border-color: var(--border-danger);
-	color: #ffd2d8;
+	color: var(--danger-ink);
 }
 .badge-pill.info {
 	background: rgba(85, 181, 255, 0.12);
@@ -340,7 +391,7 @@ input:focus,
 select:focus,
 textarea:focus {
 	border-color: var(--accent);
-	box-shadow: 0 0 0 3px rgba(255, 176, 32, 0.14);
+	box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 /* --- Tables --- */

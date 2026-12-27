@@ -1,12 +1,6 @@
 <script>
 	import { api } from '../api.js';
-
-	const areas = {
-		auth: 'Sign-ins', user: 'Users', container: 'Containers', image: 'Images', kubernetes: 'Kubernetes',
-		shell: 'Shell sessions', script: 'Scripts', workflow: 'Workflows', automation: 'Automations',
-		service: 'Services', process: 'Processes', plugin: 'Plugins', cluster: 'Cluster', settings: 'Settings', audit: 'Audit log',
-	};
-	const results = { success: 'Success', denied: 'Denied', failed: 'Failed' };
+	import { areas, describe, results } from '../audit.js';
 
 	let user = $state('');
 	let area = $state('');
@@ -55,11 +49,6 @@
 		const t = setTimeout(() => load(), 200);
 		return () => clearTimeout(t);
 	});
-
-	function describe(action) {
-		const [a, verb] = action.split('.');
-		return `${areas[a] ?? a}: ${verb.replaceAll('-', ' ')}`;
-	}
 </script>
 
 <div class="tab">

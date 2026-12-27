@@ -30,10 +30,12 @@
 
 	const pages = ['dashboard', 'tools', 'containers', 'cluster', 'plugins', 'automations', 'admin', 'preferences'];
 	// The page lives in the URL hash so a refresh or shared link lands on it.
-	const initialHash = location.hash.slice(1).replace('kubernetes', 'containers');
+	// Admin pages add their own name, as in #admin/users.
+	const [initialHash, initialSection] = location.hash.slice(1).replace('kubernetes', 'containers').split('/');
 	let page = $state(pages.includes(initialHash) ? initialHash : 'dashboard');
+	let adminSection = $state((initialHash === 'admin' && initialSection) || 'overview');
 	$effect(() => {
-		history.replaceState(null, '', `#${page}`);
+		history.replaceState(null, '', `#${page}${page === 'admin' && adminSection !== 'overview' ? `/${adminSection}` : ''}`);
 	});
 
 	let snapshot = $state(null);
@@ -136,8 +138,7 @@
 
 	async function resolveAuth() {
 		try {
-			setUser(await api.me());
-			authState = 'ready';
+			await onAuthed(await api.me());
 			return;
 		} catch (e) {
 			if (e.status !== 401) {
@@ -152,8 +153,11 @@
 		}
 	}
 
-	function onAuthed(u) {
+	async function onAuthed(u) {
 		setUser(u);
+		// First, so that the page doesn't open in the server's colors and then
+		// switch to this person's.
+		await loadPreferences();
 		authState = 'ready';
 	}
 
@@ -181,6 +185,7 @@
 		} catch (e) {
 			if (e.status === 401) {
 				authState = 'login';
+				preferences = {};
 				return;
 			}
 			if (e.status === 403) recheckUser(true);
@@ -210,7 +215,6 @@
 	});
 	$effect(() => {
 		if (authState === 'ready') {
-			loadPreferences();
 			loadPluginWidgets();
 		}
 	});
@@ -247,10 +251,6 @@
 
 	function onPreferencesChange(updated) {
 		preferences = updated ?? {};
-	}
-
-	function onPreferencesReset() {
-		preferences = {};
 	}
 </script>
 
@@ -299,14 +299,16 @@
 				</label>
 			{/if}
 			<div class="user">
-				<span class="avatar"><Icon name="User" size={14} /></span>
-				<span class="who"><b>{user.username}</b><small>{user.roleName}</small></span>
+				<button class="me" title="Your preferences" onclick={() => (page = 'preferences')}>
+					<span class="avatar"><Icon name="User" size={14} /></span>
+					<span class="who"><b>{user.username}</b><small>{user.roleName}</small></span>
+				</button>
 				<button class="btn subtle signout" title="Sign out" onclick={logout}><Icon name="Exit" size={13} /> <span>Sign out</span></button>
 			</div>
 		</div>
 	</header>
 
-	<main class:wide={page === 'dashboard' || page === 'tools'}>
+	<main class:wide={['dashboard', 'tools', 'admin'].includes(page)}>
 		{#if targetNode}
 			<div class="remote-banner">
 				<Icon name="Connect" size={15} />
@@ -356,9 +358,9 @@
 		{:else if page === 'automations'}
 			<AutomationsView />
 		{:else if page === 'preferences'}
-			<PreferencesPanel {branding} onpreferences={onPreferencesChange} onreset={onPreferencesReset} />
+			<PreferencesPanel {user} settings={globalSettings} {preferences} onpreferences={onPreferencesChange} />
 		{:else if page === 'admin'}
-			<AdminPanel currentUserId={user.id} {branding} onbrandingchange={onBrandingChange} />
+			<AdminPanel {user} settings={globalSettings} {preferences} section={adminSection} onsection={(id) => (adminSection = id)} onsettings={onBrandingChange} />
 		{/if}
 	</main>
 
@@ -448,12 +450,12 @@
 			color 0.15s ease;
 	}
 	.primary-nav button:hover {
-		background: rgba(255, 255, 255, 0.04);
+		background: color-mix(in srgb, var(--text) 5%, transparent);
 		color: var(--text);
 	}
 	.primary-nav button.active {
 		background: var(--accent-soft);
-		color: var(--accent);
+		color: var(--accent-text);
 		font-weight: 500;
 		box-shadow: inset 0 0 0 1px var(--border-strong);
 	}
@@ -486,6 +488,16 @@
 		gap: 9px;
 		font-size: 12px;
 	}
+	.me {
+		display: flex;
+		align-items: center;
+		gap: 9px;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--text);
+		text-align: left;
+	}
 	.avatar {
 		width: 30px;
 		height: 30px;
@@ -494,7 +506,7 @@
 		border-radius: 50%;
 		border: 1px solid var(--border-strong);
 		background: var(--accent-soft);
-		color: var(--accent);
+		color: var(--accent-text);
 	}
 	.who {
 		display: flex;

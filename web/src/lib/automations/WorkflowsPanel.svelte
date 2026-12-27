@@ -346,7 +346,7 @@
 	}
 	.toggle input:checked + span::after {
 		transform: translateX(16px);
-		background: #1f1400;
+		background: var(--accent-ink);
 	}
 	.toggle input:focus-visible + span {
 		box-shadow: 0 0 0 3px var(--accent-soft);

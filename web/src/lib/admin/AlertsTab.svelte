@@ -68,8 +68,6 @@
 
 {#if form}
 	<form class="tab" onsubmit={save}>
-		<p class="intro">Get an email when something goes wrong on this server, and another when it's fixed.</p>
-
 		{#if status.active.length}
 			<div class="block problem">
 				<strong>Happening now</strong>
@@ -80,7 +78,7 @@
 			<p class="error">{status.waitingEmails} email{status.waitingEmails === 1 ? '' : 's'} waiting to be sent. Last error: {status.lastError}</p>
 		{/if}
 
-		<label class="check"><input type="checkbox" bind:checked={form.enabled} /> Send email alerts</label>
+		<label class="check"><input type="checkbox" class="switch" bind:checked={form.enabled} /> Send email alerts</label>
 
 		<div class="block">
 			<h3>Email provider</h3>
@@ -122,18 +120,18 @@
 		<div class="block">
 			<h3>What to watch</h3>
 			<div class="rule">
-				<label class="check"><input type="checkbox" bind:checked={form.disks} /> Full disks</label>
+				<label class="check"><input type="checkbox" class="switch" bind:checked={form.disks} /> Full disks</label>
 				<label class="num">at <input type="number" min="1" max="100" bind:value={form.diskPercent} disabled={!form.disks} />% used</label>
 			</div>
 			<div class="rule">
-				<label class="check"><input type="checkbox" bind:checked={form.containers} /> Unhealthy or crashed containers</label>
+				<label class="check"><input type="checkbox" class="switch" bind:checked={form.containers} /> Unhealthy or crashed containers</label>
 			</div>
 			<div class="rule">
-				<label class="check"><input type="checkbox" bind:checked={form.cpu} /> High CPU</label>
+				<label class="check"><input type="checkbox" class="switch" bind:checked={form.cpu} /> High CPU</label>
 				<label class="num">averaging <input type="number" min="1" max="100" bind:value={form.cpuPercent} disabled={!form.cpu} />%</label>
 			</div>
 			<div class="rule">
-				<label class="check"><input type="checkbox" bind:checked={form.memory} /> High memory</label>
+				<label class="check"><input type="checkbox" class="switch" bind:checked={form.memory} /> High memory</label>
 				<label class="num">averaging <input type="number" min="1" max="100" bind:value={form.memoryPercent} disabled={!form.memory} />%</label>
 			</div>
 			<div class="rule">
@@ -166,10 +164,6 @@
 		flex-direction: column;
 		gap: 16px;
 		max-width: 760px;
-	}
-	.intro {
-		margin: 0;
-		color: var(--muted-strong);
 	}
 	h3 {
 		margin: 0;

@@ -105,10 +105,10 @@
 			<p class="muted">A role is a set of permissions. Changes apply right away to everyone who has it.</p>
 			<button class="btn primary" onclick={create}>New role</button>
 		</div>
-		<div class="scroll">
-			<table class="token-table">
+		<div class="sheet scroll">
+			<table>
 				<thead>
-					<tr><th>Role</th><th>What it's for</th><th>People</th><th></th></tr>
+					<tr><th class="role">Role</th><th>What it's for</th><th class="people num">People</th><th class="does"></th></tr>
 				</thead>
 				<tbody>
 					{#each roles as role (role.id)}
@@ -118,9 +118,9 @@
 								{role.description}
 								{#if isPowerful(role, permissions)}<small class="warn">Can lead to control of the server.</small>{/if}
 							</td>
-							<td class="muted">{role.users}</td>
+							<td class="num">{role.users}</td>
 							<td>
-								<div class="actions">
+								<div class="row-actions">
 									<button class="btn subtle" onclick={() => open(role)}>{role.editable ? 'Edit' : 'View'}</button>
 									<button class="btn subtle" onclick={() => copy(role)}>Copy</button>
 									{#if role.editable}
@@ -158,6 +158,18 @@
 	}
 	.scroll {
 		overflow-x: auto;
+	}
+	.scroll table {
+		min-width: 640px;
+	}
+	.role {
+		width: 170px;
+	}
+	.people {
+		width: 80px;
+	}
+	.does {
+		width: 220px;
 	}
 	.muted {
 		color: var(--muted-strong);

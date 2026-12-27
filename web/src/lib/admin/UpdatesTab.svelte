@@ -36,9 +36,8 @@
 
 <div class="tab">
 	<p class="intro">
-		Checks ServerDash's own git checkout against its remote. Applying an update pulls the latest commit, rebuilds the
-		image, and restarts the service — your users, settings, scripts, and workflows live in a separate persistent
-		volume and aren't affected.
+		Updating gets the latest version, rebuilds ServerDash and restarts it, so this page disconnects for a moment. Your
+		users, settings, scripts and workflows stay as they are.
 	</p>
 
 	{#if error}
@@ -96,7 +95,7 @@
 	.intro {
 		margin: 0;
 		color: var(--muted);
-		font-size: 12px;
+		font-size: 13px;
 		max-width: 640px;
 	}
 	.muted {

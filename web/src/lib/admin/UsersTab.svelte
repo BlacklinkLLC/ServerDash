@@ -1,5 +1,6 @@
 <script>
 	import { api } from '../api.js';
+	import Icon from '../Icon.svelte';
 	import { isPowerful } from '../roles.js';
 
 	let { currentUserId } = $props();
@@ -15,6 +16,9 @@
 	let newRole = $state('viewer');
 	let resettingFor = $state(null);
 	let resetPassword = $state('');
+	let adding = $state(false);
+	let q = $state('');
+	let shown = $derived(users.filter((u) => `${u.username} ${u.roleName}`.toLowerCase().includes(q.trim().toLowerCase())));
 
 	async function load() {
 		try {
@@ -33,6 +37,7 @@
 			newUsername = '';
 			newPassword = '';
 			newRole = 'viewer';
+			adding = false;
 			await load();
 		} catch (e) {
 			error = e.message;
@@ -76,109 +81,124 @@
 	}
 </script>
 
-<div class="tab">
+<div class="stack">
 	{#if error}
 		<p class="error">{error}</p>
 	{/if}
 
-	<table class="token-table">
-		<thead>
-			<tr>
-				<th>Username</th>
-				<th>Role</th>
-				<th>Created</th>
-				<th></th>
-			</tr>
-		</thead>
-		<tbody>
-			{#each users as u (u.id)}
-				<tr>
-					<td>{u.username}</td>
-					<td>
-						{#if u.id === currentUserId}
-							<span class="muted">{u.roleName} (you)</span>
-						{:else if !u.manageable}
-							<span class="muted" title="This account has permissions you don't have">{u.roleName}</span>
-						{:else}
-							<select aria-label={`Role of ${u.username}`} value={u.role} onchange={(e) => setRole(u, e.currentTarget)}>
-								{#each grantable as r (r.id)}<option value={r.id}>{r.name}</option>{/each}
-							</select>
-						{/if}
-					</td>
-					<td class="muted">{new Date(u.createdAt).toLocaleDateString()}</td>
-					<td class="actions">
-						{#if u.manageable}
-							<button class="btn subtle" onclick={() => (resettingFor = u)}>Reset password</button>
-						{/if}
-						{#if u.manageable && u.id !== currentUserId}
-							<button class="btn danger" onclick={() => remove(u)}>Delete</button>
-						{/if}
-					</td>
-				</tr>
-			{/each}
-		</tbody>
-	</table>
+	<div class="toolbar">
+		{#if users.length > 6}
+			<div class="search grow"><Icon name="Search" size={15} /><input type="search" placeholder="Find a user" aria-label="Find a user" bind:value={q} /></div>
+		{:else}
+			<span class="grow muted">{users.length === 1 ? 'Just you so far.' : ''}</span>
+		{/if}
+		{#if !adding}<button class="btn primary" onclick={() => (adding = true)}><Icon name="UserPlus" size={15} /> Add user</button>{/if}
+	</div>
 
-	{#if resettingFor}
-		<form class="inline-form" onsubmit={submitReset}>
-			<span>New password for <strong>{resettingFor.username}</strong>:</span>
-			<input type="password" bind:value={resetPassword} minlength="8" required autofocus />
-			<button class="btn primary" type="submit">Set</button>
-			<button class="btn subtle" type="button" onclick={() => (resettingFor = null)}>Cancel</button>
+	{#if adding}
+		<form class="set-card" onsubmit={createUser}>
+			<header><h3>Add user</h3></header>
+			<div class="pad fields">
+				<label>Username <input bind:value={newUsername} minlength="3" autocomplete="off" required /></label>
+				<label>Password <input type="password" bind:value={newPassword} minlength="8" autocomplete="new-password" required /></label>
+				<label>
+					Role
+					<select bind:value={newRole}>
+						{#each grantable as r (r.id)}<option value={r.id}>{r.name}</option>{/each}
+					</select>
+				</label>
+				{#if newRoleInfo}
+					<p class="hint">
+						{newRoleInfo.description}
+						{#if isPowerful(newRoleInfo, permissions)}<span class="warn">Can lead to control of the server.</span>{/if}
+					</p>
+				{/if}
+				<div class="buttons">
+					<button class="btn primary" type="submit">Create</button>
+					<button class="btn subtle" type="button" onclick={() => (adding = false)}>Cancel</button>
+				</div>
+			</div>
 		</form>
 	{/if}
 
-	<h3>Add user</h3>
-	<form class="inline-form" onsubmit={createUser}>
-		<input placeholder="Username" bind:value={newUsername} minlength="3" required />
-		<input type="password" placeholder="Password" bind:value={newPassword} minlength="8" required />
-		<select aria-label="Role" bind:value={newRole}>
-			{#each grantable as r (r.id)}<option value={r.id}>{r.name}</option>{/each}
-		</select>
-		<button class="btn primary" type="submit">Create</button>
-	</form>
-	{#if newRoleInfo}
-		<p class="hint">
-			{newRoleInfo.description}
-			{#if isPowerful(newRoleInfo, permissions)}<span class="warn">Can lead to control of the server.</span>{/if}
-		</p>
-	{/if}
+	<div class="set-card">
+		{#each shown as u (u.id)}
+			<div class="set-row">
+				<span class="initial" aria-hidden="true">{u.username.charAt(0).toUpperCase()}</span>
+				<div class="what">{u.username}{#if u.id === currentUserId}&nbsp;<span class="muted">(you)</span>{/if} <small>Added {new Date(u.createdAt).toLocaleDateString()}</small></div>
+				<div class="control">
+					{#if u.id === currentUserId || !u.manageable}
+						<span class="muted" title={u.manageable ? undefined : "This account has permissions you don't have"}>{u.roleName}</span>
+					{:else}
+						<select aria-label={`Role of ${u.username}`} value={u.role} onchange={(e) => setRole(u, e.currentTarget)}>
+							{#each grantable as r (r.id)}<option value={r.id}>{r.name}</option>{/each}
+						</select>
+					{/if}
+					{#if u.manageable}
+						<button class="btn subtle" onclick={() => ((resettingFor = u), (resetPassword = ''))}>Reset password</button>
+					{/if}
+					{#if u.manageable && u.id !== currentUserId}
+						<button class="btn danger" onclick={() => remove(u)}>Delete</button>
+					{/if}
+				</div>
+			</div>
+			{#if resettingFor?.id === u.id}
+				<form class="set-row reset" onsubmit={submitReset}>
+					<label class="what" for="new-password">New password for {u.username}</label>
+					<div class="control">
+						<!-- svelte-ignore a11y_autofocus -->
+						<input id="new-password" type="password" bind:value={resetPassword} minlength="8" autocomplete="new-password" required autofocus />
+						<button class="btn primary" type="submit">Set</button>
+						<button class="btn subtle" type="button" onclick={() => (resettingFor = null)}>Cancel</button>
+					</div>
+				</form>
+			{/if}
+		{:else}
+			{#if users.length}<p class="set-row muted">Nobody matches.</p>{/if}
+		{/each}
+	</div>
 </div>
 
 <style>
-	.tab {
-		display: flex;
-		flex-direction: column;
-		gap: 16px;
-	}
-	h3 {
+	.stack .toolbar {
 		margin: 0;
-		font-size: 14px;
 	}
-	.muted {
-		color: var(--muted-strong);
+	.initial {
+		display: grid;
+		place-items: center;
+		width: 34px;
+		height: 34px;
+		border-radius: 50%;
+		background: var(--accent-soft);
+		color: var(--accent-text);
+		font-weight: 600;
 	}
-	.error {
-		color: var(--danger);
-		font-size: 13px;
+	.reset {
+		background: var(--sur2);
 	}
-	.actions {
-		display: flex;
+	.fields {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+		gap: 14px;
+	}
+	.fields label {
+		display: grid;
 		gap: 6px;
+		color: var(--muted-strong);
+		font-size: 12px;
+	}
+	.fields :is(.hint, .buttons) {
+		grid-column: 1 / -1;
 	}
 	.hint {
-		margin: -8px 0 0;
 		color: var(--muted-strong);
 		font-size: 13px;
 	}
 	.warn {
 		color: var(--warning);
 	}
-	.inline-form {
+	.buttons {
 		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
 		gap: 8px;
-		font-size: 13px;
 	}
 </style>

@@ -406,7 +406,7 @@
 		height: 20px;
 		border-radius: 50%;
 		background: var(--accent);
-		color: #1f1400;
+		color: var(--accent-ink);
 		font-size: 11px;
 	}
 	.link {

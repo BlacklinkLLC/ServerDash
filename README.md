@@ -133,18 +133,26 @@ Removing a node revokes its secret; it keeps running standalone until it joins a
 
 **Administration**
 - Session-cookie login, forced first-run admin setup, and roles with permissions, including your own
-- Global appearance: rename the app, upload your own logo, pick an accent color, set the 0.1s–300s refresh interval, and choose dashboard widgets under Admin → Appearance
-- Per-user preferences: theme, density, font, border radius, background pattern, refresh speed, and widget order, saved under the user's account
+- An admin area with an overview of what needs attention, and server-wide branding, default look and dashboard layout
+- Per-user preferences: everyone picks their own theme, accent color, font, spacing, corners, background, refresh speed and widget order, saved to their account
 - The ServerDash/Blacklink Enterprise footer is intentional and cannot be hidden or edited from settings
 - [Self-update](#self-update): check for upstream changes and redeploy from the Admin panel
 
 ## Customization and preferences
 
-Admins configure global defaults under **Admin → Appearance**: app name, logo, accent color, theme, density, font, corner radius, background pattern, sign-in message, logo height, thresholds, refresh interval, and which widgets appear on the dashboard. The dashboard uses a sticky, grouped navigation bar that stays usable on narrow screens.
+Admins set what everyone gets, on three pages under **Admin**:
 
-Every signed-in user can override the look and feel under **Preferences**. User preferences are stored per account in SQLite and take precedence over global defaults; operators and viewers can change their own preferences even though they cannot edit global appearance.
+- **Branding**: app name, logo and its height, tab icon, and sign-in message
+- **Default look**: theme, accent color, font, spacing, corners and background
+- **Dashboard**: refresh interval, warning levels, and which widgets appear, in what order and width
 
-The refresh interval accepts fractions as small as `0.1` seconds. Unknown plugin widget IDs left in an old layout are ignored instead of breaking the dashboard, so a removed or renamed plugin doesn't lock you out.
+The dashboard uses a sticky, grouped navigation bar that stays usable on narrow screens.
+
+Every signed-in user can pick their own look and dashboard under **Preferences** (or by clicking their name). It's saved to their account, so it's the same on every device, and it changes nobody else's view. No special permission is needed. Whatever someone hasn't changed keeps following the server's defaults, and each setting has a **Use server default** button to go back.
+
+The themes are Dark, Graphite, Midnight, Terminal, High contrast, Light and Paper. **Match device** switches between Dark and Light along with each person's phone or computer.
+
+The refresh interval accepts fractions as small as `0.1` seconds, but below 2 seconds every open dashboard keeps the server's CPU busy. Unknown plugin widget IDs left in an old layout are ignored instead of breaking the dashboard, so a removed or renamed plugin doesn't lock you out.
 
 The footer is deliberately excluded from customization. It always shows ServerDash by Blacklink Enterprise, the Blacklink wordmark, the Enterprise badge, the default support links, and the current-year copyright line. Settings that try to change or hide it are ignored.
 

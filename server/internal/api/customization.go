@@ -23,6 +23,8 @@ const (
 )
 
 var (
+	// "auto" follows the light or dark setting of each person's device.
+	validThemes             = map[string]bool{"auto": true, "dark": true, "graphite": true, "midnight": true, "terminal": true, "contrast": true, "light": true, "paper": true}
 	validFontFamilies       = map[string]bool{"modern": true, "classic": true, "rounded": true, "mono": true}
 	validBorderRadii        = map[string]bool{"sharp": true, "soft": true, "default": true, "round": true}
 	validBackgroundPatterns = map[string]bool{"none": true, "grid": true, "dots": true, "radiant": true}
@@ -115,7 +117,10 @@ type updateSettingsRequest struct {
 	WidgetLayout      *[]widgetLayout `json:"widgetLayout"`
 }
 
+// userPreferences holds only what someone chose for themselves. Anything left
+// out follows the server's defaults, including later changes to them.
 type userPreferences struct {
+	AccentColor       *string         `json:"accentColor,omitempty"`
 	Theme             *string         `json:"theme,omitempty"`
 	Density           *string         `json:"density,omitempty"`
 	FontFamily        *string         `json:"fontFamily,omitempty"`
@@ -300,7 +305,7 @@ func validateFooterLinks(links []footerLink) ([]footerLink, error) {
 func validateAppearancePatch(p appearancePatch, catalog map[string]widgetCatalogItem) (map[string]string, error) {
 	out := map[string]string{}
 	if p.Theme != nil {
-		if *p.Theme != "dark" && *p.Theme != "midnight" && *p.Theme != "light" && *p.Theme != "terminal" {
+		if !validThemes[*p.Theme] {
 			return nil, fmt.Errorf("unknown theme %q", *p.Theme)
 		}
 		out["theme"] = *p.Theme

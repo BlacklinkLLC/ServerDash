@@ -2,6 +2,8 @@
 	// Who has signed in through SSO: waiting for approval first, then linked.
 	import { api } from '../api.js';
 
+	let { onpeople } = $props();
+
 	let users = $state([]);
 	let roles = $state([]);
 	let identities = $state([]);
@@ -12,6 +14,7 @@
 	export async function load() {
 		try {
 			[users, identities, { roles }] = await Promise.all([api.users(), api.identities(), api.roles()]);
+			onpeople?.(identities);
 			error = null;
 		} catch (e) {
 			error = e.message;

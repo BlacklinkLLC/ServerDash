@@ -21,7 +21,10 @@ const (
 	maxLogoUploadSize = 2 << 20
 )
 
-var accentColorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+var (
+	accentColorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+	errAccentColor     = errors.New("accent color must be a 6-digit hex code like #ffb020")
+)
 
 var logoContentTypes = map[string]string{
 	"image/png":     "png",
@@ -159,7 +162,7 @@ func (s *Server) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	accent := strings.TrimSpace(req.AccentColor)
 	if accent != "" && !accentColorPattern.MatchString(accent) {
-		writeError(w, http.StatusBadRequest, errors.New("accent color must be a 6-digit hex code like #ffb020"))
+		writeError(w, http.StatusBadRequest, errAccentColor)
 		return
 	}
 	appearance, err := validateAppearancePatch(req.appearancePatch(), s.widgetCatalog(r))
