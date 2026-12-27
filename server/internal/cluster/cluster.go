@@ -56,7 +56,7 @@ const (
 // ReplicatedSettings are the settings keys a replica mirrors. Node-local
 // keys (cluster_*, logo files) are deliberately excluded.
 var ReplicatedSettings = []string{
-	"app_name", "accent_color", "theme", "density", "font_family", "border_radius",
+	"app_name", "accent_color", "theme", "shared_themes", "density", "font_family", "border_radius",
 	"background_pattern", "refresh_seconds", "warn_threshold", "crit_threshold",
 	"overview_widgets", "widget_layout", "logo_height", "tagline", "login_message",
 	"show_brand_badge", "favicon_from_logo", "footer_text", "footer_links",

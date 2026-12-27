@@ -42,6 +42,12 @@ func (s *Server) handleUpdatePreferences(w http.ResponseWriter, r *http.Request)
 		writeError(w, http.StatusBadRequest, errAccentColor)
 		return
 	}
+	if prefs.MyThemes != nil {
+		if err := validateCustomThemes(*prefs.MyThemes); err != nil {
+			writeError(w, http.StatusBadRequest, err)
+			return
+		}
+	}
 	catalog := s.widgetCatalog(r)
 	if _, err := validateAppearancePatch(prefs.appearancePatch(), catalog); err != nil {
 		writeError(w, http.StatusBadRequest, err)

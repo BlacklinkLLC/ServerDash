@@ -134,7 +134,7 @@ Removing a node revokes its secret; it keeps running standalone until it joins a
 **Administration**
 - Session-cookie login, forced first-run admin setup, and roles with permissions, including your own
 - An admin area with an overview of what needs attention, and server-wide branding, default look and dashboard layout
-- Per-user preferences: everyone picks their own theme, accent color, font, spacing, corners, background, refresh speed and widget order, saved to their account
+- Per-user preferences: everyone picks their own theme (or makes one), accent color, font, spacing, corners, background, refresh speed and widget order, saved to their account
 - The ServerDash/Blacklink Enterprise footer is intentional and cannot be hidden or edited from settings
 - [Self-update](#self-update): check for upstream changes and redeploy from the Admin panel
 
@@ -150,7 +150,15 @@ The dashboard uses a sticky, grouped navigation bar that stays usable on narrow 
 
 Every signed-in user can pick their own look and dashboard under **Preferences** (or by clicking their name). It's saved to their account, so it's the same on every device, and it changes nobody else's view. No special permission is needed. Whatever someone hasn't changed keeps following the server's defaults, and each setting has a **Use server default** button to go back.
 
-The themes are Dark, Graphite, Midnight, Terminal, High contrast, Light and Paper. **Match device** switches between Dark and Light along with each person's phone or computer.
+There are 20 built-in themes, dark and light. Some come with an accent color, which is used until you pick your own. **Match device** switches between Dark and Light along with each person's phone or computer.
+
+### Custom themes
+
+**Make your own** (under **Preferences → Look**) starts a new theme from the one that's selected. Four colors are enough: page, cards, text and accent. ServerDash works out the rest, and **More colors** lets you set those too. It warns you when text would be hard to read.
+
+Themes you make under Preferences are only for you. Themes an admin makes under **Admin → Default look** are offered to everyone, and one of them can be the default. Each place holds up to 30. If a shared theme is deleted, whoever used it goes back to the server's default.
+
+To pass a theme on, open it and choose **Copy to share** or **Download**; the other person uses **Import**. A theme is a small JSON file with a name and hex colors, and nothing else in it is read.
 
 The refresh interval accepts fractions as small as `0.1` seconds, but below 2 seconds every open dashboard keeps the server's CPU busy. Unknown plugin widget IDs left in an old layout are ignored instead of breaking the dashboard, so a removed or renamed plugin doesn't lock you out.
 

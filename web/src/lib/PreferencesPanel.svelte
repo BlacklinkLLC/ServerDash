@@ -47,7 +47,11 @@
 		}
 	}
 	const save = () => run(() => api.updatePreferences(pick(draft)));
-	const resetAll = () => confirm('Go back to the server defaults for your look and your dashboard?') && run(() => api.resetPreferences());
+	// Themes someone made are theirs, not a setting to go back on.
+	let choices = $derived(Object.keys(pick(preferences)).filter((k) => k !== 'myThemes').length);
+	const resetAll = () =>
+		confirm('Go back to the server defaults for your look and your dashboard?') &&
+		run(() => (preferences.myThemes ? api.updatePreferences({ myThemes: preferences.myThemes }) : api.resetPreferences()));
 
 	function edit(value) {
 		draft = value;
@@ -63,7 +67,7 @@
 		{:else}
 			<DashboardEditor bind:value={() => draft, edit} defaults={settings} catalog={settings.widgetCatalog} />
 		{/if}
-		{#if Object.keys(pick(preferences)).length}
+		{#if choices}
 			<p class="muted">Whatever you haven't changed follows the server defaults. <button class="undo" disabled={busy} onclick={resetAll}>Use the defaults for everything</button></p>
 		{/if}
 		<SaveBar {dirty} {busy} {error} done={saved} onsave={save} ondiscard={() => edit({ ...preferences })} />

@@ -1,13 +1,15 @@
 <script>
 	import Choices from './Choices.svelte';
-	import LookPreview from './LookPreview.svelte';
-	import { accents, densities, fonts, patterns, radii, themes } from './options.js';
+	import { accents, densities, fonts, patterns, radii } from './options.js';
+	import ThemePicker from './ThemePicker.svelte';
+	import { mergeSettings } from '../preferences.js';
+	import { findTheme } from '../themes.js';
 
 	// defaults: the server's settings, when value holds only one person's own
 	// choices. Each choice then gets a way back to the default.
 	let { value = $bindable(), defaults = null } = $props();
 
-	let shown = $derived({ ...defaults, ...value });
+	let shown = $derived(defaults ? mergeSettings(defaults, value) : value);
 	const set = (key, v) => (value = { ...value, [key]: v });
 	const reset = (key) => (value = { ...value, [key]: undefined });
 	const own = (key) => defaults && value[key] !== undefined;
@@ -26,34 +28,19 @@
 	}
 </script>
 
-{#snippet undo(key)}
-	{#if own(key)}<button type="button" class="undo" onclick={() => reset(key)}>Use server default</button>{/if}
+{#snippet undo(key, label = 'Use server default')}
+	{#if own(key)}<button type="button" class="undo" onclick={() => reset(key)}>{label}</button>{/if}
 {/snippet}
 
-<div class="set-card">
-	<header class="head"><h3>Theme</h3>{@render undo('theme')}</header>
-	<div class="pad themes">
-		{#each themes as t (t.id)}
-			<button type="button" class="theme" aria-pressed={shown.theme === t.id} onclick={() => set('theme', t.id)}>
-				<span class="picture" class:split={t.id === 'auto'}>
-					{#if t.id === 'auto'}
-						<LookPreview settings={shown} theme="light" />
-						<span class="half"><LookPreview settings={shown} theme="dark" /></span>
-					{:else}
-						<LookPreview settings={shown} theme={t.id} />
-					{/if}
-				</span>
-				<span class="name">{t.label}{#if defaults?.theme === t.id}<small>default</small>{/if}</span>
-			</button>
-		{/each}
-	</div>
-</div>
+<ThemePicker bind:value {shown} {defaults}>
+	{@render undo('theme')}
+</ThemePicker>
 
 <div class="set-card">
 	<div class="set-row">
 		<div class="what">Accent color <small>Used for buttons, charts and whatever is selected.</small></div>
 		<div class="control">
-			{@render undo('accentColor')}
+			{@render undo('accentColor', value.theme && findTheme(value.theme, shown)?.accent ? "Use the theme's" : undefined)}
 			{#each accents as c (c)}
 				<button type="button" class="dot" aria-pressed={shown.accentColor.toLowerCase() === c} style="background: {c}" aria-label="Use {c}" onclick={() => set('accentColor', c)}></button>
 			{/each}
@@ -73,58 +60,6 @@
 </div>
 
 <style>
-	.head {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-	}
-	.themes {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
-		gap: 12px;
-	}
-	.theme {
-		display: grid;
-		gap: 8px;
-		padding: 0;
-		border: 0;
-		background: none;
-		color: var(--text);
-		font-size: 12px;
-		text-align: left;
-	}
-	.picture {
-		position: relative;
-		display: block;
-		height: 74px;
-		border: 1px solid var(--border2);
-		border-radius: 10px;
-		overflow: hidden;
-	}
-	.theme:hover .picture {
-		border-color: var(--muted);
-	}
-	.theme[aria-pressed='true'] .picture {
-		border-color: var(--accent);
-		box-shadow: 0 0 0 2px var(--accent);
-	}
-	.theme[aria-pressed='true'] .name {
-		font-weight: 600;
-	}
-	.half {
-		position: absolute;
-		inset: 0;
-		clip-path: polygon(62% 0, 100% 0, 100% 100%, 38% 100%);
-	}
-	.name {
-		display: flex;
-		justify-content: space-between;
-		padding: 0 2px;
-	}
-	.name small {
-		color: var(--muted);
-		font-weight: 400;
-	}
 	.dot {
 		width: 24px;
 		height: 24px;

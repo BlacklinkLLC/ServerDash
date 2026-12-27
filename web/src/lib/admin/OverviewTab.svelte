@@ -1,7 +1,7 @@
 <script>
 	import { can } from '../access.svelte.js';
 	import { ago, describe, results } from '../audit.js';
-	import { themes } from '../settings/options.js';
+	import { findTheme } from '../themes.js';
 	import Icon from '../Icon.svelte';
 	import { attention } from './overview.js';
 
@@ -19,7 +19,7 @@
 			{ tab: 'sso', icon: 'Key', label: 'Single sign-on', need: 'sso.manage', value: show(data.sso, () => (ways.length ? 'On' : 'Off')), note: ways.join(' and ') || 'Only passwords are used' },
 			{ tab: 'alerts', icon: 'Bell', label: 'Email alerts', need: 'alerts.manage', value: show(data.alerts, (a) => (a.enabled ? 'On' : 'Off')), note: show(data.alerts, (a) => (a.active.length ? `${a.active.length} problem${a.active.length === 1 ? '' : 's'} now` : a.enabled ? 'No problems now' : 'Nobody gets an email')) },
 			{ tab: 'updates', icon: 'Download', label: 'Version', need: 'updates.manage', value: show(data.updates, (u) => (!u.enabled || u.error ? 'Unknown' : u.commitsBehind > 0 ? 'Update ready' : 'Up to date')), note: show(data.updates, (u) => (u.enabled ? u.currentCommit || "Couldn't check" : 'Self-update is not set up')) },
-			{ tab: 'look', icon: 'Palette', label: 'Default look', need: 'settings.manage', value: themes.find((t) => t.id === settings.theme)?.label ?? settings.theme, note: 'People can pick their own' },
+			{ tab: 'look', icon: 'Palette', label: 'Default look', need: 'settings.manage', value: findTheme(settings.theme, settings)?.label ?? 'Dark', note: 'People can pick their own' },
 			{ tab: 'dashboard', icon: 'Refresh', label: 'Refresh', need: 'settings.manage', value: `${settings.refreshSeconds} s`, note: 'Between updates of open pages' },
 		].filter((c) => can(c.need)),
 	);

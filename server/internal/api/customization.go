@@ -24,7 +24,12 @@ const (
 
 var (
 	// "auto" follows the light or dark setting of each person's device.
-	validThemes             = map[string]bool{"auto": true, "dark": true, "graphite": true, "midnight": true, "terminal": true, "contrast": true, "light": true, "paper": true}
+	validThemes = map[string]bool{
+		"auto": true, "dark": true, "graphite": true, "midnight": true, "terminal": true, "contrast": true,
+		"nord": true, "dracula": true, "tokyo-night": true, "mocha": true, "rose-pine": true, "gruvbox": true,
+		"solarized": true, "forest": true, "synthwave": true,
+		"light": true, "paper": true, "solarized-light": true, "latte": true, "dawn": true, "mint": true,
+	}
 	validFontFamilies       = map[string]bool{"modern": true, "classic": true, "rounded": true, "mono": true}
 	validBorderRadii        = map[string]bool{"sharp": true, "soft": true, "default": true, "round": true}
 	validBackgroundPatterns = map[string]bool{"none": true, "grid": true, "dots": true, "radiant": true}
@@ -115,6 +120,7 @@ type updateSettingsRequest struct {
 	FooterLinks       *[]footerLink   `json:"footerLinks"`
 	Widgets           *[]string       `json:"widgets"`
 	WidgetLayout      *[]widgetLayout `json:"widgetLayout"`
+	SharedThemes      *[]customTheme  `json:"sharedThemes"`
 }
 
 // userPreferences holds only what someone chose for themselves. Anything left
@@ -132,6 +138,7 @@ type userPreferences struct {
 	ShowSystem        *bool           `json:"showSystem,omitempty"`
 	ShowContainers    *bool           `json:"showContainers,omitempty"`
 	WidgetLayout      *[]widgetLayout `json:"widgetLayout,omitempty"`
+	MyThemes          *[]customTheme  `json:"myThemes,omitempty"`
 }
 
 func (r updateSettingsRequest) appearancePatch() appearancePatch {
@@ -305,7 +312,7 @@ func validateFooterLinks(links []footerLink) ([]footerLink, error) {
 func validateAppearancePatch(p appearancePatch, catalog map[string]widgetCatalogItem) (map[string]string, error) {
 	out := map[string]string{}
 	if p.Theme != nil {
-		if !validThemes[*p.Theme] {
+		if !validThemes[*p.Theme] && !customThemeID.MatchString(*p.Theme) {
 			return nil, fmt.Errorf("unknown theme %q", *p.Theme)
 		}
 		out["theme"] = *p.Theme

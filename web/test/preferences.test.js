@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { accentVars } from '../src/lib/color.js';
-import { editableWidgets, mergeSettings, pick, resolveTheme, same } from '../src/lib/preferences.js';
+import { editableWidgets, mergeSettings, pick, same } from '../src/lib/preferences.js';
 
 test('personal choices win, and everything else follows the server', () => {
 	const server = { appName: 'Box', theme: 'dark', accentColor: '#ffb020', showSystem: true };
@@ -13,13 +13,6 @@ test('comparing ignores order, unset values and other settings', () => {
 	assert.ok(!same({ theme: 'dark' }, {}));
 	assert.ok(same({ theme: 'dark', refreshSeconds: 5 }, { theme: 'light', refreshSeconds: 5 }, ['refreshSeconds']));
 	assert.deepEqual(pick({ showSystem: false, theme: undefined }), { showSystem: false });
-});
-
-test('matching the device picks light or dark', () => {
-	assert.equal(resolveTheme('auto', true), 'light');
-	assert.equal(resolveTheme('auto', false), 'dark');
-	assert.equal(resolveTheme('paper', false), 'paper');
-	assert.equal(resolveTheme(undefined, true), 'dark');
 });
 
 test('the layout editor lists every widget as the dashboard shows it', () => {

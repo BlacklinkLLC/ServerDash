@@ -1,7 +1,8 @@
-import { applyAccentColor } from './color.js';
+import { accentVars } from './color.js';
 import { dashboardKeys, lookKeys } from './settings/options.js';
+import { findTheme, resolveTheme } from './themes.js';
 
-export const preferenceKeys = [...lookKeys, ...dashboardKeys];
+export const preferenceKeys = [...lookKeys, ...dashboardKeys, 'myThemes'];
 
 // Only the given settings that have a value, always in the same order, so two
 // sets can be compared as text.
@@ -26,7 +27,12 @@ const defaultWidths = {
 };
 
 export function mergeSettings(global, preferences = {}) {
-	return { ...global, ...pick(preferences) };
+	const own = pick(preferences);
+	const theme = findTheme(own.theme, { ...global, ...own });
+	// Someone may have picked a shared theme that was deleted since.
+	if (!theme) delete own.theme;
+	else if (theme.accent) own.accentColor ??= theme.accent;
+	return { ...global, ...own };
 }
 
 export function resolveWidgetLayout(settings, pluginWidgets = []) {
@@ -58,20 +64,22 @@ export function editableWidgets(settings) {
 	return items;
 }
 
-export const resolveTheme = (theme, deviceIsLight) => (theme === 'auto' ? (deviceIsLight ? 'light' : 'dark') : theme || 'dark');
-
 const deviceLight = globalThis.matchMedia?.('(prefers-color-scheme: light)');
-let theme;
-const applyTheme = () => (document.documentElement.dataset.theme = resolveTheme(theme, deviceLight?.matches));
+let shown;
+function applyColors() {
+	const root = document.documentElement;
+	const { mode, vars } = resolveTheme(shown?.theme, shown, deviceLight?.matches);
+	root.dataset.theme = mode;
+	for (const [name, value] of Object.entries({ ...vars, ...accentVars(shown?.accentColor || '#ffb020') })) root.style.setProperty(name, value);
+}
 // The device may switch by itself in the evening.
-deviceLight?.addEventListener('change', applyTheme);
+deviceLight?.addEventListener('change', applyColors);
 
 export function applyAppearance(settings) {
 	document.title = settings?.appName || 'ServerDash';
-	applyAccentColor(settings?.accentColor || '#ffb020');
 	const root = document.documentElement;
-	theme = settings?.theme;
-	applyTheme();
+	shown = settings;
+	applyColors();
 	root.dataset.density = settings?.density || 'comfortable';
 	root.dataset.font = settings?.fontFamily || 'modern';
 	root.dataset.radius = settings?.borderRadius || 'default';

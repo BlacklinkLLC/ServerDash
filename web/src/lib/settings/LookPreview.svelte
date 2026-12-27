@@ -1,11 +1,13 @@
 <script>
 	// A small picture of the dashboard, drawn with the real theme colors.
-	import { accentStyle } from '../color.js';
-	import { resolveTheme } from '../preferences.js';
+	import { accentVars, styleText } from '../color.js';
+	import { findTheme, resolveTheme } from '../themes.js';
 
 	// text: also show words, for the large preview.
 	let { settings, theme = settings.theme, text = false } = $props();
-	let light = $derived(theme === 'auto' && matchMedia('(prefers-color-scheme: light)').matches);
+	let look = $derived(resolveTheme(theme, settings, theme === 'auto' && matchMedia('(prefers-color-scheme: light)').matches));
+	// In a list of themes, each one shows the accent it comes with.
+	let accent = $derived((theme !== settings.theme && findTheme(theme, settings)?.accent) || settings.accentColor);
 </script>
 
 <div
@@ -13,10 +15,10 @@
 	class:text
 	class:compact={text && settings.density === 'compact'}
 	aria-hidden="true"
-	data-theme={resolveTheme(theme, light)}
+	data-theme={look.mode}
 	data-font={settings.fontFamily}
 	data-radius={settings.borderRadius}
-	style={accentStyle(settings.accentColor)}
+	style={styleText({ ...look.vars, ...accentVars(accent) })}
 >
 	<div class="top">
 		<i class="mark"></i>

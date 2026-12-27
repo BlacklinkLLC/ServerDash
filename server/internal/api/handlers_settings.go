@@ -43,6 +43,7 @@ type settingsResponse struct {
 	LogoURL           *string             `json:"logoUrl,omitempty"`
 	AccentColor       string              `json:"accentColor"`
 	Theme             string              `json:"theme"`
+	SharedThemes      []customTheme       `json:"sharedThemes"`
 	Density           string              `json:"density"`
 	FontFamily        string              `json:"fontFamily"`
 	BorderRadius      string              `json:"borderRadius"`
@@ -116,6 +117,7 @@ func (s *Server) currentSettings(r *http.Request) settingsResponse {
 		ShowSystem:        settingBool(s, r, "dashboard_show_system", true),
 		ShowContainers:    settingBool(s, r, "dashboard_show_containers", true),
 		Theme:             settingString(s, r, "theme", "dark"),
+		SharedThemes:      s.sharedThemes(r),
 		Density:           settingString(s, r, "density", "comfortable"),
 		FontFamily:        settingString(s, r, "font_family", defaultFontFamily),
 		BorderRadius:      settingString(s, r, "border_radius", defaultBorderRadius),
@@ -167,6 +169,10 @@ func (s *Server) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	appearance, err := validateAppearancePatch(req.appearancePatch(), s.widgetCatalog(r))
 	if err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	if err := s.checkSharedThemes(r, req.SharedThemes, appearance); err != nil {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}

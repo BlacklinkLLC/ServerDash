@@ -1,15 +1,6 @@
 // The choices for how ServerDash looks, shared by personal preferences and
 // the server's defaults. The server checks the same ids (customization.go).
-export const themes = [
-	{ id: 'auto', label: 'Match device' },
-	{ id: 'dark', label: 'Dark' },
-	{ id: 'graphite', label: 'Graphite' },
-	{ id: 'midnight', label: 'Midnight' },
-	{ id: 'terminal', label: 'Terminal' },
-	{ id: 'contrast', label: 'High contrast' },
-	{ id: 'light', label: 'Light' },
-	{ id: 'paper', label: 'Paper' },
-];
+// Themes are in ../themes.js.
 export const fonts = [
 	{ id: 'modern', label: 'Modern' },
 	{ id: 'classic', label: 'Classic' },

@@ -6,7 +6,7 @@
 	import { settingsDraft } from './draft.svelte.js';
 
 	let { settings, preferences, onsettings } = $props();
-	const draft = settingsDraft(lookKeys, () => settings, (s) => onsettings(s));
+	const draft = settingsDraft([...lookKeys, 'sharedThemes'], () => settings, (s) => onsettings(s));
 	let ownLook = $derived(lookKeys.some((k) => preferences[k] !== undefined));
 </script>
 

@@ -44,90 +44,21 @@
 	--font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
 }
 
-/* Themes: each overrides surface/ink tokens only; the accent is chosen
-   separately. They work on any element, so a preview can show another theme.
-   A new one also goes in lib/settings/options.js and the server's validThemes. */
-[data-theme='graphite'] {
-	--bg: #121212;
-	--surface: #1a1a1a;
-	--sur2: #212121;
-	--sur3: #292929;
-	--border: #2c2c2c;
-	--border2: #3a3a3a;
-	--text: #ececec;
-	--muted: #7c7c7c;
-	--muted-strong: #cfcfcf;
-}
-[data-theme='contrast'] {
-	--bg: #000000;
-	--surface: #000000;
-	--sur2: #101010;
-	--sur3: #1c1c1c;
-	--border: #6a6a6a;
-	--border2: #8c8c8c;
-	--text: #ffffff;
-	--muted: #c4c4c4;
-	--muted-strong: #f0f0f0;
-}
-[data-theme='midnight'] {
-	--bg: #050b18;
-	--surface: #0a1426;
-	--sur2: #0f1b31;
-	--sur3: #14223b;
-	--border: #1a2a47;
-	--border2: #233657;
-	--muted: #5d6f92;
-	--muted-strong: #c3cde3;
-}
-[data-theme='terminal'] {
-	--bg: #030503;
-	--surface: #070b07;
-	--sur2: #0c120c;
-	--sur3: #111a11;
-	--border: #182418;
-	--border2: #213221;
-	--text: #d5f5d5;
-	--muted: #4f6a4f;
-	--muted-strong: #b5d8b5;
-}
-[data-theme='light'],
-[data-theme='paper'] {
+/* data-theme only says light or dark. The colors of the chosen theme are set
+   on top of it by lib/themes.js, which has the list of themes. They work on
+   any element, so a preview can show another theme. */
+[data-theme='light'] {
 	color-scheme: light;
-	--bg: #f4f4f8;
-	--surface: #ffffff;
-	--sur2: #f0f0f5;
-	--sur3: #e7e7ef;
-	--border: #e0e0ea;
-	--border2: #cfcfdc;
-	--text: #16161f;
-	--muted: #6b6b82;
-	--muted-strong: #3a3a4c;
-	--success: #1f9d55;
-	--warning: #b7860b;
-	--danger: #d83a3d;
-	--danger-soft: rgba(216, 58, 61, 0.1);
 	--shadow: 0 10px 30px rgba(20, 20, 40, 0.08);
 	--card-shadow: 0 10px 30px rgba(20, 20, 40, 0.08);
 }
-[data-theme='paper'] {
-	--bg: #f3ede1;
-	--surface: #fbf7ee;
-	--sur2: #f1eadb;
-	--sur3: #e8dfcc;
-	--border: #e2d8c3;
-	--border2: #cfc2a8;
-	--text: #2b2418;
-	--muted: #7a6d57;
-	--muted-strong: #4a3f2e;
-}
 /* Bright accents are too pale for text on a light page. */
-[data-theme='light'],
-[data-theme='paper'] {
+[data-theme='light'] {
 	--accent-text: color-mix(in srgb, var(--accent) 50%, var(--text));
 	--accent-badge: var(--accent-text);
 	--danger-ink: var(--danger);
 }
-:root:is([data-theme='light'], [data-theme='paper']) .btn:not(.primary, .danger, .subtle) {
+:root[data-theme='light'] .btn:not(.primary, .danger, .subtle) {
 	background: var(--surface);
 }
 :root[data-density='compact'] body {
