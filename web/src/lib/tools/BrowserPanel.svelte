@@ -290,12 +290,12 @@
 		</form>
 		<button class="btn subtle icon-only" title="Fullscreen" aria-label="Fullscreen" disabled={!current} onclick={fullscreen}><Icon name="Maximize" size={14} /></button>
 		<button class="btn subtle icon-only" title="Open in a tab of your own browser" aria-label="Open in a tab of your own browser" disabled={!current} onclick={openTab}><Icon name="ExternalLink" size={14} /></button>
-		<button class="btn subtle" onclick={clearCookies}>Clear cookies</button>
+		<button class="btn subtle" onclick={clearCookies}><Icon name="Trash" size={13} /> Clear cookies</button>
 		<!-- Proxy mode is switched off: see the note by /api/browser/chromium in api.go. -->
 	</div>
 
 	{#if embedSrc && mode === 'proxy'}
-		<button class="btn subtle" onclick={toggleProxy}>{forceProxy ? 'Use embed' : 'Use proxy'}</button>
+		<button class="btn subtle" onclick={toggleProxy}><Icon name="Server" size={13} /> {forceProxy ? 'Use embed' : 'Use proxy'}</button>
 	{/if}
 
 	{#if error}
@@ -323,7 +323,7 @@
 				<div class="loading">Loading {current}…</div>
 			{:else if !current}
 				<div class="cover">
-					<Icon name="Browser" size={30} />
+					<Icon name="Globe" size={30} />
 					<b>Type an address to start</b>
 					<p class="muted">The page opens on the server and is shown here, so you can reach things only the server can.</p>
 					<div class="row-actions">

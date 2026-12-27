@@ -1,4 +1,5 @@
 <script>
+	import Icon from '../Icon.svelte';
 	// The frame both sign-in providers share: name, state, form and Save.
 	let { title, about, state: s, dirty, enabled = $bindable(), save, children } = $props();
 
@@ -42,7 +43,7 @@
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
 	{#if notice && !dirty}<p class="ok" role="status">{notice}</p>{/if}
 	{#if !s.fromEnv}
-		<div><button class="btn primary" type="submit" disabled={busy || !dirty}>{busy ? 'Checking…' : 'Save'}</button></div>
+		<div><button class="btn primary" type="submit" disabled={busy || !dirty}><Icon name="Save" size={13} /> {busy ? 'Checking…' : 'Save'}</button></div>
 	{/if}
 </form>
 

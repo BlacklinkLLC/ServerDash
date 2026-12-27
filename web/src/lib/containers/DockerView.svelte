@@ -6,6 +6,7 @@
 	import ImageManager from './ImageManager.svelte';
 	import ManagedContainersView from './ManagedContainersView.svelte';
 	import { can } from '../access.svelte.js';
+	import Icon from '../Icon.svelte';
 
 	let { containers = [], host = null, onaction } = $props();
 
@@ -53,8 +54,8 @@
 
 	const tabs = [
 		{ id: 'containers', label: 'Containers', icon: 'Container' },
-		{ id: 'images', label: 'Images', icon: 'Layers' },
-		{ id: 'managed', label: 'Managed', icon: 'Cube' },
+		{ id: 'images', label: 'Images', icon: 'Stack' },
+		{ id: 'managed', label: 'Managed', icon: 'Package' },
 	];
 </script>
 
@@ -66,7 +67,7 @@
 		</div>
 		{#if can('containers.deploy') && tab === 'containers'}
 			<button class="btn primary" onclick={() => (showCreate = !showCreate)}>
-				{showCreate ? 'Close form' : 'New container'}
+				<Icon name={showCreate ? 'Minus' : 'Plus'} size={13} /> {showCreate ? 'Close form' : 'New container'}
 			</button>
 		{/if}
 	</div>
@@ -80,7 +81,7 @@
 					aria-selected={tab === item.id}
 					onclick={() => (tab = item.id)}
 				>
-					{item.label}
+					<Icon name={item.icon} size={14} /> {item.label}
 				</button>
 			{/if}
 		{/each}
@@ -137,6 +138,9 @@
 		background: var(--sur2);
 	}
 	.tabs button {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
 		padding: 7px 14px;
 		border: none;
 		border-radius: 7px;

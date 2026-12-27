@@ -3,13 +3,13 @@
 
 export const TRIGGERS = [
 	{ type: 'daily', label: 'Every day', icon: 'Calendar', group: 'Schedule', hint: 'At a set time' },
-	{ type: 'weekly', label: 'Weekly', icon: 'Calendar', group: 'Schedule', hint: 'On chosen days' },
+	{ type: 'weekly', label: 'Weekly', icon: 'Schedule', group: 'Schedule', hint: 'On chosen days' },
 	{ type: 'interval', label: 'Every N minutes', icon: 'Refresh', group: 'Schedule', hint: 'Repeating' },
-	{ type: 'cron', label: 'Cron', icon: 'Code', group: 'Schedule', hint: 'Custom expression' },
+	{ type: 'cron', label: 'Cron', icon: 'Stopwatch', group: 'Schedule', hint: 'Custom expression' },
 	{ type: 'metric', label: 'Resource alert', icon: 'Speedometer', group: 'Event', hint: 'CPU, memory, disk, load' },
 	{ type: 'container', label: 'Container event', icon: 'Container', group: 'Event', hint: 'Stops or turns unhealthy' },
-	{ type: 'service', label: 'Service failure', icon: 'Warning', group: 'Event', hint: 'systemd unit fails' },
-	{ type: 'webhook', label: 'Webhook', icon: 'Connect', group: 'Other', hint: 'From CI, GitHub, anything' },
+	{ type: 'service', label: 'Service failure', icon: 'AlertCircle', group: 'Event', hint: 'systemd unit fails' },
+	{ type: 'webhook', label: 'Webhook', icon: 'Link', group: 'Other', hint: 'From CI, GitHub, anything' },
 	{ type: 'manual', label: 'Manual only', icon: 'Play', group: 'Other', hint: 'Run now button' },
 ];
 
@@ -37,8 +37,8 @@ export function blankTrigger(type) {
 
 // group: palette section; fields: rendered by the editor in order.
 export const BLOCKS = [
-	{ type: 'check', label: 'Only continue if…', icon: 'Focus', group: 'Logic' },
-	{ type: 'wait', label: 'Wait', icon: 'Clock', group: 'Logic', fields: [{ key: 'seconds', label: 'Seconds', kind: 'number', min: 1, max: 3600 }] },
+	{ type: 'check', label: 'Only continue if…', icon: 'Filter', group: 'Logic' },
+	{ type: 'wait', label: 'Wait', icon: 'Hourglass', group: 'Logic', fields: [{ key: 'seconds', label: 'Seconds', kind: 'number', min: 1, max: 3600 }] },
 	{
 		type: 'notify',
 		label: 'Send notification',
@@ -64,7 +64,7 @@ export const BLOCKS = [
 	},
 	{ type: 'restart_container', label: 'Restart container', icon: 'Refresh', group: 'Containers', fields: [{ key: 'container', label: 'Container', kind: 'container' }] },
 	{ type: 'start_container', label: 'Start container', icon: 'Play', group: 'Containers', fields: [{ key: 'container', label: 'Container', kind: 'container' }] },
-	{ type: 'stop_container', label: 'Stop container', icon: 'Pause', group: 'Containers', fields: [{ key: 'container', label: 'Container', kind: 'container' }] },
+	{ type: 'stop_container', label: 'Stop container', icon: 'StopCircle', group: 'Containers', fields: [{ key: 'container', label: 'Container', kind: 'container' }] },
 	{
 		type: 'compose_up',
 		label: 'Rebuild & run (compose up)',

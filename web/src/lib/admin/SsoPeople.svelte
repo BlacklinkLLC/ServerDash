@@ -1,6 +1,7 @@
 <script>
 	// Who has signed in through SSO: waiting for approval first, then linked.
 	import { api } from '../api.js';
+	import Icon from '../Icon.svelte';
 
 	let { onpeople } = $props();
 
@@ -48,7 +49,7 @@
 <section class:empty={!error && !identities.length}>
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
 	{#if identities.length}
-		<h3>People</h3>
+		<h3><Icon name="Users" size={17} /> People</h3>
 		<div class="scroll">
 			<table class="token-table">
 				<thead>
@@ -69,7 +70,7 @@
 							<td class="muted">{i.issuer.replace('https://', '')}</td>
 							{#if i.userId}
 								<td>{i.username}</td>
-								<td class="actions"><button class="btn subtle" onclick={() => removeIdentity(i)}>Unlink</button></td>
+								<td class="actions"><button class="btn subtle" onclick={() => removeIdentity(i)}><Icon name="NoConnection" size={13} /> Unlink</button></td>
 							{:else}
 								<td>
 									<select aria-label={`Access for ${label(i)}`} value={choices[i.id] ?? 'viewer'} onchange={(e) => (choices[i.id] = e.currentTarget.value)}>
@@ -82,8 +83,8 @@
 									</select>
 								</td>
 								<td class="actions">
-									<button class="btn primary" onclick={() => approve(i)}>Approve</button>
-									<button class="btn subtle" onclick={() => removeIdentity(i)}>Dismiss</button>
+									<button class="btn primary" onclick={() => approve(i)}><Icon name="UserCheck" size={13} /> Approve</button>
+									<button class="btn subtle" onclick={() => removeIdentity(i)}><Icon name="UserMinus" size={13} /> Dismiss</button>
 								</td>
 							{/if}
 						</tr>

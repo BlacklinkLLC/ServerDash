@@ -33,7 +33,12 @@
 		const k = kind(entry);
 		if (k === 'dir') return 'Folder';
 		if (k === 'image') return 'Picture';
-		if (k === 'video' || k === 'audio') return 'Play';
+		if (k === 'video') return 'Camera';
+		if (k === 'audio') return 'Music';
+		if (/^\.(sh|bash|zsh|py|rb|pl)$/.test(ext(entry))) return 'Script';
+		if (/^\.(zip|gz|tgz|xz|bz2|zst|tar|7z|rar|rpm|deb)$/.test(ext(entry))) return 'Package';
+		if (/^\.(pem|key|crt|cer|pub)$/.test(ext(entry))) return 'Key';
+		if (/^\.(db|sqlite|sqlite3|sql)$/.test(ext(entry))) return 'Stack';
 		if (k === 'text') return 'Code';
 		return 'Document';
 	}

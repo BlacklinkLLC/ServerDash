@@ -215,6 +215,18 @@ pre {
 		border-color 0.15s ease,
 		background 0.15s ease;
 }
+/* :where keeps this weaker than any component's own button layout. */
+.btn:where(:has(> .icon)) {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+}
+:is(h2, h3):where(:has(> .icon)) {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
 .btn:hover:not(:disabled) {
 	border-color: var(--border2);
 	transform: translateY(-1px);
@@ -326,6 +338,10 @@ textarea:focus {
 }
 
 /* --- Tables --- */
+/* Around a table that can be wider than a phone: it scrolls, not the page. */
+.table-scroll {
+	overflow-x: auto;
+}
 table.token-table {
 	width: 100%;
 	border-collapse: collapse;

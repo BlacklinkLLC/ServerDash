@@ -2,6 +2,7 @@
 	import { api } from '../api.js';
 	import { can } from '../access.svelte.js';
 	import { byArea, isPowerful, togglePermission } from '../roles.js';
+	import Icon from '../Icon.svelte';
 
 	let roles = $state([]);
 	let permissions = $state([]);
@@ -95,7 +96,7 @@
 				{#if editing.readonly}
 					<button class="btn subtle" type="button" onclick={() => (editing = null)}>Back</button>
 				{:else}
-					<button class="btn primary" type="submit" disabled={busy}>Save role</button>
+					<button class="btn primary" type="submit" disabled={busy}><Icon name="Save" size={13} /> Save role</button>
 					<button class="btn subtle" type="button" onclick={() => (editing = null)}>Cancel</button>
 				{/if}
 			</div>
@@ -103,7 +104,7 @@
 	{:else}
 		<div class="head">
 			<p class="muted">A role is a set of permissions. Changes apply right away to everyone who has it.</p>
-			<button class="btn primary" onclick={create}>New role</button>
+			<button class="btn primary" onclick={create}><Icon name="Plus" size={13} /> New role</button>
 		</div>
 		<div class="sheet scroll">
 			<table>
@@ -121,10 +122,10 @@
 							<td class="num">{role.users}</td>
 							<td>
 								<div class="row-actions">
-									<button class="btn subtle" onclick={() => open(role)}>{role.editable ? 'Edit' : 'View'}</button>
-									<button class="btn subtle" onclick={() => copy(role)}>Copy</button>
+									<button class="btn subtle" onclick={() => open(role)}><Icon name={role.editable ? 'Edit' : 'Eye'} size={13} /> {role.editable ? 'Edit' : 'View'}</button>
+									<button class="btn subtle" onclick={() => copy(role)}><Icon name="Copy" size={13} /> Copy</button>
 									{#if role.editable}
-										<button class="btn danger" disabled={role.users > 0} title={role.users ? 'Give these people another role first' : undefined} onclick={() => remove(role)}>Delete</button>
+										<button class="btn danger" disabled={role.users > 0} title={role.users ? 'Give these people another role first' : undefined} onclick={() => remove(role)}><Icon name="Trash" size={13} /> Delete</button>
 									{/if}
 								</div>
 							</td>

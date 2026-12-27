@@ -1,5 +1,6 @@
 <script>
 	import { exportTheme, fillColors, readability, themeColors } from '../themes.js';
+	import Icon from '../Icon.svelte';
 
 	let { theme, onchange, onremove, ondone } = $props();
 
@@ -58,9 +59,9 @@
 	{#each problems as p (p)}<p class="warn-text">{p}</p>{/each}
 	<div class="buttons">
 		<button type="button" class="btn" onclick={ondone}>Done</button>
-		{#if navigator.clipboard}<button type="button" class="btn subtle" onclick={copy}>{copied ? 'Copied' : 'Copy to share'}</button>{/if}
-		<button type="button" class="btn subtle" onclick={download}>Download</button>
-		<button type="button" class="btn danger" onclick={onremove}>Delete</button>
+		{#if navigator.clipboard}<button type="button" class="btn subtle" onclick={copy}><Icon name={copied ? 'Check' : 'Share'} size={13} /> {copied ? 'Copied' : 'Copy to share'}</button>{/if}
+		<button type="button" class="btn subtle" onclick={download}><Icon name="Download" size={13} /> Download</button>
+		<button type="button" class="btn danger" onclick={onremove}><Icon name="Trash" size={13} /> Delete</button>
 	</div>
 </div>
 

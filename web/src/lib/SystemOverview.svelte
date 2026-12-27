@@ -78,7 +78,7 @@
 								<span class="v">{snapshot ? snapshot.loadAvg1.toFixed(2) : '—'}</span>
 								<span class="sub">{snapshot ? `${snapshot.loadAvg5.toFixed(2)} · ${snapshot.loadAvg15.toFixed(2)}` : ''}</span>
 							</div>
-							<div><span class="k"><Icon name="CPU" size={12} /> Processes</span><span class="v">{snapshot?.processCount ?? '—'}</span></div>
+							<div><span class="k"><Icon name="List" size={12} /> Processes</span><span class="v">{snapshot?.processCount ?? '—'}</span></div>
 							<div>
 								<span class="k"><Icon name="Globe" size={12} /> Network</span>
 								<span class="v small">↓ {formatRate(latest?.rx ?? 0)}</span>
@@ -148,7 +148,7 @@
 			{:else if item.id === 'diskChart'}
 				<div class="panel {widthClass(item.width)}">
 					<div class="panel-title">
-						<span class="pt"><Icon name="Folder" size={14} /> Disk activity</span>
+						<span class="pt"><Icon name="Activity" size={14} /> Disk activity</span>
 						<span class="legend">
 							<span><i style="background: var(--accent)"></i>Read {formatRate(latest?.read ?? 0)}</span>
 							<span><i style="background: var(--blue)"></i>Write {formatRate(latest?.write ?? 0)}</span>
@@ -224,7 +224,7 @@
 			{:else if item.id === 'processes' && processes}
 				<div class="panel {widthClass(item.width)}">
 					<div class="panel-title">
-						<span class="pt"><Icon name="CPU" size={14} /> Top processes</span>
+						<span class="pt"><Icon name="Trophy" size={14} /> Top processes</span>
 						<button class="link" onclick={() => onnavigate?.('tools')}>Open process manager →</button>
 					</div>
 					<table class="procs">

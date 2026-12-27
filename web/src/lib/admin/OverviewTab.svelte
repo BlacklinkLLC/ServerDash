@@ -16,7 +16,7 @@
 	let cards = $derived(
 		[
 			{ tab: 'users', icon: 'Users', label: 'Users', need: 'users.manage', value: show(data.users, (u) => `${u.length}`), note: show(data.users, (u) => `${u.filter((x) => x.role === 'admin').length} with the Admin role`) },
-			{ tab: 'sso', icon: 'Key', label: 'Single sign-on', need: 'sso.manage', value: show(data.sso, () => (ways.length ? 'On' : 'Off')), note: ways.join(' and ') || 'Only passwords are used' },
+			{ tab: 'sso', icon: 'Passkey', label: 'Single sign-on', need: 'sso.manage', value: show(data.sso, () => (ways.length ? 'On' : 'Off')), note: ways.join(' and ') || 'Only passwords are used' },
 			{ tab: 'alerts', icon: 'Bell', label: 'Email alerts', need: 'alerts.manage', value: show(data.alerts, (a) => (a.enabled ? 'On' : 'Off')), note: show(data.alerts, (a) => (a.active.length ? `${a.active.length} problem${a.active.length === 1 ? '' : 's'} now` : a.enabled ? 'No problems now' : 'Nobody gets an email')) },
 			{ tab: 'updates', icon: 'Download', label: 'Version', need: 'updates.manage', value: show(data.updates, (u) => (!u.enabled || u.error ? 'Unknown' : u.commitsBehind > 0 ? 'Update ready' : 'Up to date')), note: show(data.updates, (u) => (u.enabled ? u.currentCommit || "Couldn't check" : 'Self-update is not set up')) },
 			{ tab: 'look', icon: 'Palette', label: 'Default look', need: 'settings.manage', value: findTheme(settings.theme, settings)?.label ?? 'Dark', note: 'People can pick their own' },
@@ -51,7 +51,7 @@
 	{#if can('audit.view')}
 		<div class="set-card">
 			<header class="head">
-				<h3>Recent activity</h3>
+				<h3><Icon name="Activity" size={17} /> Recent activity</h3>
 				<button class="undo" onclick={() => onopen('audit')}>See all</button>
 			</header>
 			<ul>

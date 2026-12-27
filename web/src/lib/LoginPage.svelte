@@ -4,6 +4,7 @@
 	import BrandLogo from './BrandLogo.svelte';
 	import HelpLink from './HelpLink.svelte';
 	import WaitingPage from './WaitingPage.svelte';
+	import Icon from './Icon.svelte';
 
 	let { branding, onready } = $props();
 
@@ -78,9 +79,9 @@
 					<input type="password" bind:value={password} autocomplete="current-password" required />
 				</label>
 
-				<button class="btn primary" type="submit" disabled={submitting}>{submitting ? 'Signing in…' : 'Sign in'}</button>
+				<button class="btn primary" type="submit" disabled={submitting}><Icon name="Unlock" size={13} /> {submitting ? 'Signing in…' : 'Sign in'}</button>
 				{#if providers.oidc}
-					<a class="btn subtle sso" href="/api/auth/oidc/login">Sign in with {providers.oidc}</a>
+					<a class="btn subtle sso" href="/api/auth/oidc/login"><Icon name="Passkey" size={13} /> Sign in with {providers.oidc}</a>
 				{/if}
 				{#if providers.pending && !providers.pending.approved}
 					<button class="link" type="button" onclick={() => (waiting = true)}>Back to waiting for approval</button>

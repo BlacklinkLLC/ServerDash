@@ -6,6 +6,7 @@
 	import Choices from '../settings/Choices.svelte';
 	import SaveBar from '../settings/SaveBar.svelte';
 	import { settingsDraft } from './draft.svelte.js';
+	import Icon from '../Icon.svelte';
 
 	let { settings, onsettings } = $props();
 	const keys = ['appName', 'headerText', 'logoHeight', 'faviconFromLogo', 'loginMessage', 'helpLabel', 'helpUrl', 'announcement', 'announcementLevel'];
@@ -47,10 +48,10 @@
 		<div class="control">
 			{#if url}
 				<img class="thumb" src={url} alt="" />
-				<button class="btn danger" disabled={busy} aria-label="Remove: {label}" onclick={() => image(name, () => api.deleteBrandImage(name))}>Remove</button>
+				<button class="btn danger" disabled={busy} aria-label="Remove: {label}" onclick={() => image(name, () => api.deleteBrandImage(name))}><Icon name="Trash" size={13} /> Remove</button>
 			{/if}
 			<label class="btn subtle file">
-				{busy === name ? 'Saving…' : url ? 'Replace' : 'Upload'}
+				<Icon name="Upload" size={13} /> {busy === name ? 'Saving…' : url ? 'Replace' : 'Upload'}
 				<input type="file" aria-label="Upload: {label}" accept={types} disabled={busy} onchange={(e) => upload(name, e)} />
 			</label>
 		</div>
@@ -75,7 +76,7 @@
 	</div>
 
 	<div class="set-card">
-		<header><h3>Name and logo</h3></header>
+		<header><h3><Icon name="Flag" size={17} /> Name and logo</h3></header>
 		<label class="set-row">
 			<span class="what">Name <small>Shown at the top, in the browser tab and on the sign-in page.</small></span>
 			<input value={shown.appName} maxlength="60" placeholder="ServerDash" oninput={(e) => set({ appName: e.currentTarget.value })} />
@@ -102,7 +103,7 @@
 	</div>
 
 	<div class="set-card">
-		<header><h3>Sign-in page</h3><p class="muted">Anyone who opens the page can see all of this, so keep it free of secrets.</p></header>
+		<header><h3><Icon name="Fingerprint" size={17} /> Sign-in page</h3><p class="muted">Anyone who opens the page can see all of this, so keep it free of secrets.</p></header>
 		<label class="set-row">
 			<span class="what">Message</span>
 			<input class="long" value={shown.loginMessage} maxlength="200" placeholder="Sign in to continue." oninput={(e) => set({ loginMessage: e.currentTarget.value })} />
@@ -121,7 +122,7 @@
 	</div>
 
 	<div class="set-card">
-		<header><h3>Announcement</h3><p class="muted">A line at the top of every page, sign-in page included. People can close it, except a critical one.</p></header>
+		<header><h3><Icon name="Announcement" size={17} /> Announcement</h3><p class="muted">A line at the top of every page, sign-in page included. People can close it, except a critical one.</p></header>
 		<label class="set-row">
 			<span class="what">Text <small>Empty means there is none.</small></span>
 			<input class="long" value={shown.announcement} maxlength="300" placeholder="Restarting tonight at 22:00" oninput={(e) => set({ announcement: e.currentTarget.value })} />

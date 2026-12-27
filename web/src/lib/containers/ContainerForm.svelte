@@ -1,4 +1,5 @@
 <script>
+	import Icon from '../Icon.svelte';
 	let {
 		initial = null,
 		submitLabel = 'Create',
@@ -103,10 +104,10 @@
 					<option value="udp">UDP</option>
 				</select>
 			</label>
-			<button type="button" class="btn subtle" onclick={() => removePort(i)}>Remove</button>
+			<button type="button" class="btn subtle" onclick={() => removePort(i)}><Icon name="Trash" size={13} /> Remove</button>
 		</div>
 	{/each}
-	<button type="button" class="btn subtle" onclick={addPort}>Add port</button>
+	<button type="button" class="btn subtle" onclick={addPort}><Icon name="Plus" size={13} /> Add port</button>
 
 	<div class="grid">
 		<label class="field">

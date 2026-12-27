@@ -4,6 +4,7 @@
 	import { api } from './api.js';
 	import BrandLogo from './BrandLogo.svelte';
 	import HelpLink from './HelpLink.svelte';
+	import Icon from './Icon.svelte';
 
 	// pending is missing if the server doesn't know who's in this browser.
 	let { branding, pending, onready, onback } = $props();
@@ -115,8 +116,8 @@
 
 		{#if !approved}
 			<div class="actions">
-				<button class="btn primary" onclick={copy}>{copied ? 'Copied. Now send it.' : 'Copy a message for your admin'}</button>
-				<button class="btn subtle" disabled={checking && !pending} onclick={() => check(true)}>Check again</button>
+				<button class="btn primary" onclick={copy}><Icon name={copied ? 'Check' : 'Message'} size={13} /> {copied ? 'Copied. Now send it.' : 'Copy a message for your admin'}</button>
+				<button class="btn subtle" disabled={checking && !pending} onclick={() => check(true)}><Icon name="Refresh" size={13} /> Check again</button>
 			</div>
 			{#if message}<textarea readonly rows="3" aria-label="Message for your admin" onfocus={(e) => e.currentTarget.select()}>{message}</textarea>{/if}
 			<p class="hint" role="status">

@@ -2,6 +2,7 @@
 	import { api } from '../api.js';
 	import Avatar from '../Avatar.svelte';
 	import { squarePicture } from '../picture.js';
+	import Icon from '../Icon.svelte';
 
 	let { user, onuser } = $props();
 
@@ -44,10 +45,10 @@
 	<div class="set-row">
 		<div class="what">Picture <small>{(user.avatarUrl && notes[picture.source]) || 'Without one, your initial is shown.'} You and people who manage users can see it.</small></div>
 		<div class="control">
-			{#if user.avatarUrl}<button class="btn subtle" disabled={busy} onclick={() => run(api.removeAvatar)}>Remove</button>{/if}
-			{#if picture.signIn && picture.source !== 'sso'}<button class="btn subtle" disabled={busy} onclick={() => run(api.useSignInAvatar)}>Use my sign-in picture</button>{/if}
+			{#if user.avatarUrl}<button class="btn subtle" disabled={busy} onclick={() => run(api.removeAvatar)}><Icon name="Trash" size={13} /> Remove</button>{/if}
+			{#if picture.signIn && picture.source !== 'sso'}<button class="btn subtle" disabled={busy} onclick={() => run(api.useSignInAvatar)}><Icon name="Key" size={13} /> Use my sign-in picture</button>{/if}
 			<label class="btn file">
-				{busy ? 'Saving…' : user.avatarUrl ? 'Replace' : 'Upload'}
+				<Icon name="Upload" size={13} /> {busy ? 'Saving…' : user.avatarUrl ? 'Replace' : 'Upload'}
 				<input type="file" aria-label="Upload a picture" accept="image/*" disabled={busy} onchange={upload} />
 			</label>
 		</div>

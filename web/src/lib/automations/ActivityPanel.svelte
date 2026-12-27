@@ -1,6 +1,7 @@
 <script>
 	import { api } from '../api.js';
 	import RunLog from './RunLog.svelte';
+	import Icon from '../Icon.svelte';
 
 	let runs = $state([]);
 	let error = $state(null);
@@ -30,7 +31,7 @@
 			<button class:active={only === k} onclick={() => (only = k)}>{label}</button>
 		{/each}
 	</div>
-	<button class="btn subtle" onclick={load}>Refresh</button>
+	<button class="btn subtle" onclick={load}><Icon name="Refresh" size={13} /> Refresh</button>
 </div>
 {#if error}<p class="error">{error}</p>{/if}
 <div class="list">

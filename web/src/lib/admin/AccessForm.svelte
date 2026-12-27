@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import { api } from '../api.js';
 	import ProviderCard from './ProviderCard.svelte';
+	import Icon from '../Icon.svelte';
 
 	let { data, onsaved } = $props();
 
@@ -32,7 +33,7 @@
 >
 	{#if suggest}
 		<div class="line">
-			<button class="btn subtle" type="button" onclick={() => (form = { ...found, enabled: true })}>Fill in from my connection</button>
+			<button class="btn subtle" type="button" onclick={() => (form = { ...found, enabled: true })}><Icon name="Magic" size={13} /> Fill in from my connection</button>
 			<span class="muted">You're connected through {found.teamDomain} right now.</span>
 		</div>
 	{/if}

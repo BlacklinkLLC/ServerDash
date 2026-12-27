@@ -2,6 +2,17 @@
 	const ICONS_URL = 'https://cdn.blacklink.net/blacklink-icons.js';
 	let libPromise;
 
+	// Names the icon library doesn't have, drawn with one it does: turned by
+	// so many degrees, or the closest match. If it adds one, that's used.
+	const STAND_INS = {
+		ArrowLeft: ['ArrowRight', 180],
+		ArrowUp: ['ArrowRight', -90],
+		ArrowDown: ['ArrowRight', 90],
+		ChevronRight: ['ChevronDown', -90],
+		ChevronLeft: ['ChevronDown', 90],
+		ChevronUp: ['ChevronDown', 180],
+	};
+
 	function loadIcons() {
 		libPromise ??= import(/* @vite-ignore */ ICONS_URL)
 			.then((m) => {
@@ -18,16 +29,17 @@
 
 <script>
 	let { name, size = 16, variant = 'mono', label = undefined } = $props();
-	let ready = $state(false);
+	let lib = $state.raw(null);
+	let [shown, turn] = $derived((!lib?.hasIcon?.(name) && STAND_INS[name]) || [name, 0]);
 
 	$effect(() => {
 		let cancelled = false;
 		loadIcons().then(
-			() => {
-				if (!cancelled) ready = true;
+			(m) => {
+				if (!cancelled) lib = m;
 			},
 			() => {
-				if (!cancelled) ready = false;
+				if (!cancelled) lib = null;
 			},
 		);
 		return () => {
@@ -38,13 +50,13 @@
 
 <span
 	class="icon"
-	style="width: {size}px; height: {size}px"
+	style="width: {size}px; height: {size}px{turn ? `; transform: rotate(${turn}deg)` : ''}"
 	role={label ? 'img' : undefined}
 	aria-label={label}
 	aria-hidden={label ? undefined : 'true'}
 >
-	{#if ready}
-		<blacklink-icon {name} {variant} {size} label={label}></blacklink-icon>
+	{#if lib}
+		<blacklink-icon name={shown} {variant} {size} label={label}></blacklink-icon>
 	{/if}
 </span>
 

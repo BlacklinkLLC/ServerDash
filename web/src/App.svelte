@@ -277,7 +277,7 @@
 		</div>
 		<nav class="primary-nav" aria-label="Primary">
 			<button class:active={page === 'dashboard'} title="Dashboard" onclick={() => (page = 'dashboard')}><Icon name="Home" size={14} /> <span>Dashboard</span></button>
-			<button class:active={page === 'tools'} title="Tools" onclick={() => (page = 'tools')}><Icon name="Settings" size={14} /> <span>Tools</span></button>
+			<button class:active={page === 'tools'} title="Tools" onclick={() => (page = 'tools')}><Icon name="Wrench" size={14} /> <span>Tools</span></button>
 			{#if allowed.containers}
 				<button class:active={page === 'containers'} title="Containers" onclick={() => (page = 'containers')}><Icon name="Container" size={14} /> <span>Containers</span></button>
 			{/if}
@@ -285,10 +285,10 @@
 			{#if !target}
 				<button class:active={page === 'plugins'} title="Plugins" onclick={() => (page = 'plugins')}><Icon name="Puzzle" size={14} /> <span>Plugins</span></button>
 			{/if}
-			<button class:active={page === 'preferences'} title="Preferences" onclick={() => (page = 'preferences')}><Icon name="Brush" size={14} /> <span>Preferences</span></button>
+			<button class:active={page === 'preferences'} title="Preferences" onclick={() => (page = 'preferences')}><Icon name="Preferences" size={14} /> <span>Preferences</span></button>
 			{#if (allowed.automations || allowed.admin) && !target}
 				<span class="nav-divider" aria-hidden="true"></span>
-				{#if allowed.automations}<button class:active={page === 'automations'} title="Automations" onclick={() => (page = 'automations')}><Icon name="Bolt" size={14} /> <span>Automations</span></button>{/if}
+				{#if allowed.automations}<button class:active={page === 'automations'} title="Automations" onclick={() => (page = 'automations')}><Icon name="Robot" size={14} /> <span>Automations</span></button>{/if}
 				{#if allowed.admin}<button class:active={page === 'admin'} title="Admin" onclick={() => (page = 'admin')}><Icon name="Shield" size={14} /> <span>Admin</span></button>{/if}
 			{/if}
 		</nav>
@@ -320,7 +320,7 @@
 			<div class="remote-banner">
 				<Icon name="Connect" size={15} />
 				<span>Managing <b>{targetNode.name}</b> through this server{targetNode.role === 'replica' ? ' · replica' : ''}</span>
-				<button class="btn subtle" onclick={() => openServer(null)}>Back to this server</button>
+				<button class="btn subtle" onclick={() => openServer(null)}><Icon name="Home" size={13} /> Back to this server</button>
 			</div>
 		{/if}
 		{#if error}

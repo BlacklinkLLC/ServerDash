@@ -327,7 +327,7 @@
 				{/each}
 			</div>
 		{/if}
-		<button type="button" class="btn subtle add" onclick={() => (showPalette = !showPalette)}>{showPalette ? 'Close' : '+ Add a step'}</button>
+		<button type="button" class="btn subtle add" onclick={() => (showPalette = !showPalette)}><Icon name={showPalette ? 'Minus' : 'Plus'} size={13} /> {showPalette ? 'Close' : 'Add a step'}</button>
 	</section>
 
 	<!-- On failure -->
@@ -354,7 +354,7 @@
 
 	<div class="actions">
 		<button type="button" class="btn subtle" onclick={() => oncancel?.()}>Cancel</button>
-		<button type="submit" class="btn primary" disabled={saving || !wf.blocks.length}>{saving ? 'Saving…' : 'Save workflow'}</button>
+		<button type="submit" class="btn primary" disabled={saving || !wf.blocks.length}><Icon name="Save" size={13} /> {saving ? 'Saving…' : 'Save workflow'}</button>
 	</div>
 </form>
 

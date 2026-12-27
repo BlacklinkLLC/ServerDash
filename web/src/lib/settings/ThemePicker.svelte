@@ -67,7 +67,7 @@
 </script>
 
 <div class="set-card">
-	<header class="head"><h3>Theme</h3>{@render children?.()}</header>
+	<header class="head"><h3><Icon name="Palette" size={17} /> Theme</h3>{@render children?.()}</header>
 	<div class="pad groups">
 		{#each groups as g (g.name)}
 			<section aria-label={g.name}>
@@ -103,7 +103,7 @@
 				<textarea id="theme-text" class="mono" rows="5" bind:value={pasted} placeholder={'{ "name": "Ocean", "colors": { … } }'}></textarea>
 				{#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 				<div class="buttons">
-					<button class="btn primary" type="submit" disabled={!pasted.trim()}>Add theme</button>
+					<button class="btn primary" type="submit" disabled={!pasted.trim()}><Icon name="Plus" size={13} /> Add theme</button>
 					<label class="btn subtle file">
 						Choose a file
 						<input type="file" accept=".json,application/json" aria-label="Choose a theme file" onchange={async (e) => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (f) load(await f.text()); }} />
@@ -114,7 +114,7 @@
 		{:else if list.length < maxThemes}
 			<div class="buttons">
 				<button class="btn" type="button" onclick={create}><Icon name="Plus" size={14} /> Make your own</button>
-				<button class="btn subtle" type="button" onclick={() => (importing = true)}>Import</button>
+				<button class="btn subtle" type="button" onclick={() => (importing = true)}><Icon name="Upload" size={13} /> Import</button>
 				<span class="muted">Starts with the colors of the theme that's selected.</span>
 			</div>
 		{:else}

@@ -128,7 +128,7 @@
 {:else}
 	<div class="toolbar">
 		<input placeholder="Search workflows…" bind:value={filter} />
-		<button class="btn primary" onclick={() => (picking = !picking)}>+ New workflow</button>
+		<button class="btn primary" onclick={() => (picking = !picking)}><Icon name="Plus" size={13} /> New workflow</button>
 	</div>
 
 	{#if error}<p class="error">{error}</p>{/if}
@@ -185,7 +185,7 @@
 					{#if wf.trigger?.type === 'webhook' && wf.trigger.token}
 						<button class="btn subtle" onclick={() => navigator.clipboard.writeText(api.workflowHookUrl(wf.trigger.token))}><Icon name="Copy" size={12} /> Copy webhook URL</button>
 					{/if}
-					<button class="btn danger" onclick={() => (confirmDelete = wf)}>Delete</button>
+					<button class="btn danger" onclick={() => (confirmDelete = wf)}><Icon name="Trash" size={13} /> Delete</button>
 				</div>
 				{#if historyFor?.id === wf.id}
 					<div class="history">
@@ -208,7 +208,7 @@
 			<p class="muted">Its run history is deleted too.{confirmDelete.trigger?.type === 'webhook' ? ' Its webhook URL stops working.' : ''}</p>
 			<div class="modal-actions">
 				<button class="btn subtle" onclick={() => (confirmDelete = null)}>Cancel</button>
-				<button class="btn danger" onclick={remove}>Delete</button>
+				<button class="btn danger" onclick={remove}><Icon name="Trash" size={13} /> Delete</button>
 			</div>
 		</div>
 	</div>

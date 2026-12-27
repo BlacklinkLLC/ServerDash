@@ -208,7 +208,7 @@
 					<Icon name="CheckCircle" size={40} />
 					<h2>You're all set</h2>
 					<p class="hint">{clusterResult}</p>
-					<button class="btn primary" onclick={finish}>Open the dashboard</button>
+					<button class="btn primary" onclick={finish}><Icon name="Home" size={13} /> Open the dashboard</button>
 				</div>
 			{/if}
 		</div>

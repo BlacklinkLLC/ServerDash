@@ -1,5 +1,6 @@
 <script>
 	import { api } from '../api.js';
+	import Icon from '../Icon.svelte';
 
 	let form = $state(null);
 	let saved = $state(null); // what the server has, to spot unsaved changes
@@ -81,7 +82,7 @@
 		<label class="check"><input type="checkbox" class="switch" bind:checked={form.enabled} /> Send email alerts</label>
 
 		<div class="block">
-			<h3>Email provider</h3>
+			<h3><Icon name="Mail" size={17} /> Email provider</h3>
 			<div class="row">
 				<label class="check"><input type="radio" value="resend" bind:group={form.provider} /> Resend</label>
 				<label class="check"><input type="radio" value="smtp" bind:group={form.provider} /> SMTP server</label>
@@ -118,7 +119,7 @@
 		</div>
 
 		<div class="block">
-			<h3>What to watch</h3>
+			<h3><Icon name="Eye" size={17} /> What to watch</h3>
 			<div class="rule">
 				<label class="check"><input type="checkbox" class="switch" bind:checked={form.disks} /> Full disks</label>
 				<label class="num">at <input type="number" min="1" max="100" bind:value={form.diskPercent} disabled={!form.disks} />% used</label>
@@ -147,8 +148,8 @@
 		{#if error}<p class="error" role="alert">{error}</p>{/if}
 		{#if notice}<p class="ok" role="status">{notice}</p>{/if}
 		<div class="row">
-			<button class="btn primary" type="submit" disabled={busy || !dirty}>Save</button>
-			<button class="btn subtle" type="button" disabled={busy || dirty} title={dirty ? 'Save your changes first' : ''} onclick={test}>Send test email</button>
+			<button class="btn primary" type="submit" disabled={busy || !dirty}><Icon name="Save" size={13} /> Save</button>
+			<button class="btn subtle" type="button" disabled={busy || dirty} title={dirty ? 'Save your changes first' : ''} onclick={test}><Icon name="Send" size={13} /> Send test email</button>
 			{#if dirty}<span class="muted">Save before sending a test.</span>{/if}
 		</div>
 	</form>

@@ -1,5 +1,6 @@
 <script>
 	import { api } from '../api.js';
+	import Icon from '../Icon.svelte';
 
 	// The action buttons of one plugin, with a confirmation step and the last output.
 	let { plugin, ondone } = $props();
@@ -26,7 +27,7 @@
 	<div class="actions">
 		{#each plugin.actions as a (a.id)}
 			<button class="btn {a.danger ? 'danger' : 'subtle'}" disabled={busy !== null} onclick={() => click(a)}>
-				{busy === a.id ? 'Running…' : a.label}
+				<Icon name="Play" size={13} /> {busy === a.id ? 'Running…' : a.label}
 			</button>
 		{/each}
 	</div>

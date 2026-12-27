@@ -74,7 +74,7 @@
 <div class="set-card" class:off={!shown.showSystem}>
 	<header class="head">
 		<div>
-			<h3>Widgets</h3>
+			<h3><Icon name="Grid" size={17} /> Widgets</h3>
 			<p class="muted">Drag them into order, or use the arrows.</p>
 		</div>
 		{@render undo(['widgetLayout'])}

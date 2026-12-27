@@ -4,6 +4,7 @@
 	import NicknameLabel from './NicknameLabel.svelte';
 	import { api } from './api.js';
 	import { can } from './access.svelte.js';
+	import Icon from './Icon.svelte';
 
 	let status = $state(null);
 	let selectedContext = $state('');
@@ -73,7 +74,7 @@
 <section>
 	<div class="section-head">
 		<div>
-			<h2>Kubernetes</h2>
+			<h2><Icon name="Helix" size={20} /> Kubernetes</h2>
 			<p class="muted">Pods, deployments, and services in the selected context.</p>
 		</div>
 		{#if status?.contexts?.length > 1}
@@ -139,11 +140,11 @@
 							<td>
 								<div class="actions">
 									{#if can('kubernetes.manage')}
-										<button class="btn subtle" disabled={pending.has(p.namespace + '/' + p.name)} onclick={() => run(p.namespace + '/' + p.name, () => api.restartPod(p.namespace, p.name, selectedContext))}>Restart</button>
-										<button class="btn subtle" disabled={pending.has(p.namespace + '/' + p.name)} onclick={() => run(p.namespace + '/' + p.name, () => api.deletePod(p.namespace, p.name, selectedContext))}>Delete</button>
+										<button class="btn subtle" disabled={pending.has(p.namespace + '/' + p.name)} onclick={() => run(p.namespace + '/' + p.name, () => api.restartPod(p.namespace, p.name, selectedContext))}><Icon name="Refresh" size={13} /> Restart</button>
+										<button class="btn subtle" disabled={pending.has(p.namespace + '/' + p.name)} onclick={() => run(p.namespace + '/' + p.name, () => api.deletePod(p.namespace, p.name, selectedContext))}><Icon name="Trash" size={13} /> Delete</button>
 									{/if}
 									{#if can('kubernetes.logs')}
-										<button class="btn subtle" onclick={() => (logsFor = p)}>Logs</button>
+										<button class="btn subtle" onclick={() => (logsFor = p)}><Icon name="Document" size={13} /> Logs</button>
 									{/if}
 								</div>
 							</td>
@@ -168,7 +169,7 @@
 									{#if can('kubernetes.manage')}
 										<input class="scale" type="number" min="0" max="1000" bind:value={scaleValues[d.namespace + '/' + d.name]} aria-label="Replica count" />
 										<button class="btn subtle" disabled={pending.has(d.namespace + '/' + d.name)} onclick={() => run(d.namespace + '/' + d.name, () => api.scaleDeployment(d.namespace, d.name, Number(scaleValues[d.namespace + '/' + d.name]), selectedContext))}>Scale</button>
-										<button class="btn subtle" disabled={pending.has(d.namespace + '/' + d.name)} onclick={() => run(d.namespace + '/' + d.name, () => api.restartDeployment(d.namespace, d.name, selectedContext))}>Restart</button>
+										<button class="btn subtle" disabled={pending.has(d.namespace + '/' + d.name)} onclick={() => run(d.namespace + '/' + d.name, () => api.restartDeployment(d.namespace, d.name, selectedContext))}><Icon name="Refresh" size={13} /> Restart</button>
 									{/if}
 								</div>
 							</td>

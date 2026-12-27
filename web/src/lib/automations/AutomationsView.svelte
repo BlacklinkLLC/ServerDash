@@ -19,7 +19,7 @@
 
 <section>
 	<header>
-		<h2>Automations</h2>
+		<h2><Icon name="Robot" size={20} /> Automations</h2>
 		<p class="muted">Workflows run on a schedule, when something happens on the server, or when a webhook is called.</p>
 	</header>
 	<nav>
@@ -45,9 +45,11 @@
 		display: flex;
 		gap: 4px;
 		margin-bottom: 16px;
+		overflow-x: auto;
 		border-bottom: 1px solid var(--border);
 	}
 	nav button {
+		flex-shrink: 0;
 		display: inline-flex;
 		align-items: center;
 		gap: 6px;

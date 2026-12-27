@@ -140,8 +140,8 @@
 								<span><span class="muted">Started</span> {p.startedMs ? new Date(p.startedMs).toLocaleString() : '—'}</span>
 								{#if can('server.signal')}
 									<span class="row-actions">
-										<button class="btn subtle small" onclick={() => (confirming = { pid: p.pid, name: shortName(p), signal: 'TERM' })}>Stop</button>
-										<button class="btn danger small" onclick={() => (confirming = { pid: p.pid, name: shortName(p), signal: 'KILL' })}>Kill</button>
+										<button class="btn subtle small" onclick={() => (confirming = { pid: p.pid, name: shortName(p), signal: 'TERM' })}><Icon name="StopCircle" size={13} /> Stop</button>
+										<button class="btn danger small" onclick={() => (confirming = { pid: p.pid, name: shortName(p), signal: 'KILL' })}><Icon name="AlertOctagon" size={13} /> Kill</button>
 									</span>
 								{/if}
 							</div>

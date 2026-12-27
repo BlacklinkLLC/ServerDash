@@ -1,6 +1,7 @@
 <script>
 	import { untrack } from 'svelte';
 	import { api } from '../api.js';
+	import Icon from '../Icon.svelte';
 
 	// Admin form for one plugin's settings.
 	let { plugin, onsaved } = $props();
@@ -49,7 +50,7 @@
 	{/each}
 	{#if error}<p class="err">{error}</p>{/if}
 	<div class="row">
-		<button class="btn primary" disabled={saving}>{saving ? 'Saving…' : 'Save settings'}</button>
+		<button class="btn primary" disabled={saving}><Icon name="Save" size={13} /> {saving ? 'Saving…' : 'Save settings'}</button>
 		{#if saved}<span class="ok">Saved</span>{/if}
 	</div>
 </form>

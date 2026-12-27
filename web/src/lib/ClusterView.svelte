@@ -161,7 +161,7 @@
 
 	{#if adding}
 		<div class="panel add">
-			<h3>Add a server</h3>
+			<h3><Icon name="Server" size={17} /> Add a server</h3>
 			<p class="muted">Create a single-use join token, then paste it into the new server's setup screen, or under <b>Cluster → Join a cluster</b> on an existing one.</p>
 			<div class="roles">
 				<button type="button" class="role" class:on={joinRole === 'node'} onclick={() => (joinRole = 'node')}>
@@ -188,7 +188,7 @@
 						<option value={168}>7 days</option>
 					</select>
 				</label>
-				<button class="btn primary" onclick={createToken}>Create token</button>
+				<button class="btn primary" onclick={createToken}><Icon name="Key" size={13} /> Create token</button>
 			</div>
 			{#if token}
 				<div class="token">
@@ -211,7 +211,7 @@
 			{@render meters(cluster?.self)}
 			<div class="srv-foot">
 				<span class="muted">{cluster?.self?.containersRunning ?? 0}/{cluster?.self?.containersTotal ?? 0} containers · {cluster?.self?.deployment}</span>
-				<button class="btn subtle" onclick={() => onopen?.(null)}>Open</button>
+				<button class="btn subtle" onclick={() => onopen?.(null)}><Icon name="ExternalLink" size={13} /> Open</button>
 			</div>
 		</div>
 
@@ -233,7 +233,7 @@
 							<button class="icon-btn" title="Edit" onclick={() => (editing = { id: n.id, name: n.name, url: n.url, role: n.role })}><Icon name="Edit" size={14} /></button>
 							<button class="icon-btn" title="Remove" onclick={() => (removing = n)}><Icon name="Trash" size={14} /></button>
 						{/if}
-						<button class="btn subtle" disabled={!n.url || !n.online} title={n.url ? '' : 'Set an address to manage it from here'} onclick={() => onopen?.(n.id)}>Open</button>
+						<button class="btn subtle" disabled={!n.url || !n.online} title={n.url ? '' : 'Set an address to manage it from here'} onclick={() => onopen?.(n.id)}><Icon name="ExternalLink" size={13} /> Open</button>
 					</span>
 				</div>
 			</div>
@@ -242,7 +242,7 @@
 
 	{#if can('cluster.manage') && m.mode === 'node'}
 		<div class="panel">
-			<h3>Membership</h3>
+			<h3><Icon name="Organization" size={17} /> Membership</h3>
 			<div class="kv">
 				<span>Primary</span><span>{m.primaryName} <span class="muted">({m.primaryUrl})</span></span>
 				<span>Role</span><span>{m.role}{m.role === 'replica' ? ': users and appearance are mirrored from the primary' : ''}</span>
@@ -253,9 +253,9 @@
 			<form class="row" onsubmit={saveSelf}>
 				<label class="field">Name shown on the primary<input bind:value={selfName} maxlength="60" /></label>
 				<label class="field grow">Address the primary uses to reach this server<input bind:value={selfUrl} placeholder="https://edge-1.example.com" /></label>
-				<button class="btn subtle" type="submit">Save</button>
+				<button class="btn subtle" type="submit"><Icon name="Save" size={13} /> Save</button>
 			</form>
-			<div><button class="btn danger" onclick={() => (leaving = true)}>Leave cluster</button></div>
+			<div><button class="btn danger" onclick={() => (leaving = true)}><Icon name="Exit" size={13} /> Leave cluster</button></div>
 		</div>
 	{:else if can('cluster.manage') && nodes.length === 0}
 		<details class="panel">
@@ -266,7 +266,7 @@
 					<label class="field">Name for this server<input bind:value={selfName} maxlength="60" /></label>
 					<label class="field grow">Address the primary uses to reach this server <span class="muted">(optional: without it, it only reports status)</span><input bind:value={selfUrl} /></label>
 				</div>
-				<button class="btn primary" type="submit" disabled={busy}>{busy ? 'Joining…' : 'Join'}</button>
+				<button class="btn primary" type="submit" disabled={busy}><Icon name="Connect" size={13} /> {busy ? 'Joining…' : 'Join'}</button>
 			</form>
 		</details>
 	{/if}
@@ -276,7 +276,7 @@
 	<div class="modal-backdrop" role="presentation" onclick={() => (editing = null)}>
 		<div class="modal panel" role="dialog" aria-modal="true" tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === 'Escape' && (editing = null)}>
 		<form class="modal-form" onsubmit={saveNode}>
-			<h3>Edit server</h3>
+			<h3><Icon name="Edit" size={17} /> Edit server</h3>
 			<label class="field">Name<input bind:value={editing.name} maxlength="60" required /></label>
 			<label class="field">Address<input bind:value={editing.url} placeholder="https://edge-1.example.com" /></label>
 			<label class="field">
@@ -288,7 +288,7 @@
 			</label>
 			<div class="modal-actions">
 				<button type="button" class="btn subtle" onclick={() => (editing = null)}>Cancel</button>
-				<button type="submit" class="btn primary">Save</button>
+				<button type="submit" class="btn primary"><Icon name="Save" size={13} /> Save</button>
 			</div>
 		</form>
 		</div>

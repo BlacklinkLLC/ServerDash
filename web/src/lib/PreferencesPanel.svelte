@@ -17,7 +17,7 @@
 			items: [
 				{ id: 'profile', label: 'Profile', icon: 'User', about: 'How you appear on this server.' },
 				{ id: 'look', label: 'Look', icon: 'Palette', about: 'Colors, font and spacing, just for you.' },
-				{ id: 'dashboard', label: 'Dashboard', icon: 'Layout', about: 'What your dashboard shows, and how often it refreshes.' },
+				{ id: 'dashboard', label: 'Dashboard', icon: 'Grid', about: 'What your dashboard shows, and how often it refreshes.' },
 			],
 		},
 	];

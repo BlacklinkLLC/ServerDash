@@ -69,7 +69,7 @@
 <section>
 	<header class="top">
 		<div>
-			<h2>Plugins</h2>
+			<h2><Icon name="Puzzle" size={20} /> Plugins</h2>
 			<p class="muted">Extra widgets and tools. Each plugin is a folder with a <code>plugin.json</code> and a few scripts.</p>
 		</div>
 		{#if can('plugins.manage')}
@@ -85,7 +85,7 @@
 	{#if toReview.length && tab === 'overview'}
 		<p class="warn">
 			{toReview.length} plugin{toReview.length === 1 ? ' needs' : 's need'} your review.
-			<button class="btn subtle" onclick={() => (tab = 'manage')}>Review</button>
+			<button class="btn subtle" onclick={() => (tab = 'manage')}><Icon name="Eye" size={13} /> Review</button>
 		</p>
 	{/if}
 	{#if tab === 'overview'}
@@ -95,7 +95,7 @@
 				<b>No plugins are turned on</b>
 				{#if can('plugins.manage')}
 					<span class="muted">Turn some on under Manage.</span>
-					<button class="btn primary" onclick={() => (tab = 'manage')}>Browse plugins</button>
+					<button class="btn primary" onclick={() => (tab = 'manage')}><Icon name="Search" size={13} /> Browse plugins</button>
 				{:else}
 					<span class="muted">An admin can turn plugins on.</span>
 				{/if}
@@ -114,7 +114,7 @@
 	{:else}
 		<div class="toolbar">
 			<span class="muted small">Add your own plugins by putting their folders in <code>{userDir}</code>, then click Rescan.</span>
-			<button class="btn subtle" onclick={reload}>Rescan folders</button>
+			<button class="btn subtle" onclick={reload}><Icon name="Refresh" size={13} /> Rescan folders</button>
 		</div>
 		{#if reloadMsg}<p class="muted small">{reloadMsg}</p>{/if}
 		<div class="manage">
@@ -142,9 +142,9 @@
 								{#each p.needs ?? [] as n (n.id)}<li>{n.label}</li>{:else}<li>Run its own scripts, with no special access</li>{/each}
 							</ul>
 							<div class="review-actions">
-								<button class="btn primary" onclick={() => approve(p)}>{p.enabled ? 'Approve' : 'Approve and turn on'}</button>
+								<button class="btn primary" onclick={() => approve(p)}><Icon name="ShieldCheck" size={13} /> {p.enabled ? 'Approve' : 'Approve and turn on'}</button>
 								{#if p.enabled}
-									<button class="btn subtle" onclick={() => setState(p, { enabled: false })}>Turn off</button>
+									<button class="btn subtle" onclick={() => setState(p, { enabled: false })}><Icon name="StopCircle" size={13} /> Turn off</button>
 								{:else}
 									<button class="btn subtle" onclick={() => (reviewing = null)}>Cancel</button>
 								{/if}

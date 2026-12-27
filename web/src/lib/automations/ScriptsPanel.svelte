@@ -1,5 +1,6 @@
 <script>
 	import { api } from '../api.js';
+	import Icon from '../Icon.svelte';
 
 	let scripts = $state([]);
 	let error = $state(null);
@@ -70,6 +71,7 @@
 		<p class="error">{error}</p>
 	{/if}
 
+	<div class="table-scroll">
 	<table class="token-table">
 		<thead>
 			<tr>
@@ -87,11 +89,11 @@
 					<td class="muted">{sc.enabled ? 'yes' : 'no'}</td>
 					<td class="actions">
 						<button class="btn subtle" disabled={running.has(sc.id)} onclick={() => run(sc)}>
-							{running.has(sc.id) ? 'Running…' : 'Run now'}
+							<Icon name="Play" size={13} /> {running.has(sc.id) ? 'Running…' : 'Run now'}
 						</button>
-						<button class="btn subtle" onclick={() => showRuns(sc)}>History</button>
-						<button class="btn subtle" onclick={() => (editing = { ...sc })}>Edit</button>
-						<button class="btn danger" onclick={() => remove(sc)}>Delete</button>
+						<button class="btn subtle" onclick={() => showRuns(sc)}><Icon name="Clock" size={13} /> History</button>
+						<button class="btn subtle" onclick={() => (editing = { ...sc })}><Icon name="Edit" size={13} /> Edit</button>
+						<button class="btn danger" onclick={() => remove(sc)}><Icon name="Trash" size={13} /> Delete</button>
 					</td>
 				</tr>
 				{#if expandedRuns === sc.id}
@@ -118,6 +120,7 @@
 			{/each}
 		</tbody>
 	</table>
+	</div>
 
 	{#if editing}
 		<form class="editor" onsubmit={save}>
@@ -139,12 +142,12 @@
 				Enabled
 			</label>
 			<div class="row">
-				<button class="btn primary" type="submit">Save</button>
+				<button class="btn primary" type="submit"><Icon name="Save" size={13} /> Save</button>
 				<button class="btn subtle" type="button" onclick={() => (editing = null)}>Cancel</button>
 			</div>
 		</form>
 	{:else}
-		<button class="btn primary" onclick={startNew}>New script</button>
+		<button class="btn primary" onclick={startNew}><Icon name="Plus" size={13} /> New script</button>
 	{/if}
 </div>
 

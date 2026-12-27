@@ -68,7 +68,7 @@
 <section>
 	<div class="section-head">
 		<div>
-			<h2>Images</h2>
+			<h2><Icon name="Stack" size={20} /> Images</h2>
 			<p class="muted">Pull, inspect, and remove images cached by Docker or Podman.</p>
 		</div>
 		{#if can('containers.deploy')}
@@ -81,6 +81,7 @@
 	{#if error}
 		<p class="error">{error}</p>
 	{/if}
+	<div class="table-scroll">
 	<table class="token-table">
 		<thead>
 			<tr>
@@ -100,18 +101,20 @@
 					<td class="muted">{new Date(image.created * 1000).toLocaleDateString()}</td>
 					<td>
 						{#if can('containers.delete')}
-							<button class="btn subtle" disabled={busy} onclick={() => remove(image)}>Remove</button>
+							<button class="btn subtle" disabled={busy} onclick={() => remove(image)}><Icon name="Trash" size={13} /> Remove</button>
 						{/if}
 					</td>
 				</tr>
 			{/each}
 		</tbody>
 	</table>
+	</div>
 </section>
 
 <style>
 	.section-head {
 		display: flex;
+		flex-wrap: wrap;
 		justify-content: space-between;
 		align-items: flex-end;
 		gap: 16px;
@@ -131,7 +134,9 @@
 		gap: 8px;
 	}
 	.pull input {
-		min-width: 220px;
+		flex: 1;
+		min-width: 0;
+		width: 220px;
 		padding: 8px 10px;
 		font-size: 12px;
 		border: 1px solid var(--border);

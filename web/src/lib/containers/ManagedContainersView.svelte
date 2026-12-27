@@ -4,6 +4,7 @@
 	import { api } from '../api.js';
 	import ContainerForm from './ContainerForm.svelte';
 	import { can } from '../access.svelte.js';
+	import Icon from '../Icon.svelte';
 
 	let { onchange } = $props();
 
@@ -61,14 +62,14 @@
 <section>
 	<div class="section-head">
 		<div>
-			<h2>ServerDash Containers</h2>
+			<h2><Icon name="Package" size={20} /> ServerDash Containers</h2>
 			<p class="muted">
 				Native-only managed containers. ServerDash keeps the definition, image history, and deploy lifecycle, then runs
 				the container through Docker or Podman.
 			</p>
 		</div>
 		{#if can('containers.deploy')}
-			<button class="btn primary" onclick={beginCreate}>New managed container</button>
+			<button class="btn primary" onclick={beginCreate}><Icon name="Plus" size={13} /> New managed container</button>
 		{/if}
 	</div>
 
@@ -93,6 +94,7 @@
 	{#if items.length === 0}
 		<p class="muted empty">No managed containers yet.</p>
 	{:else}
+		<div class="table-scroll">
 		<table class="token-table">
 			<thead>
 				<tr>
@@ -117,22 +119,22 @@
 						<td>
 							<div class="actions">
 								{#if can('containers.deploy')}
-									<button class="btn subtle" disabled={busy === item.id} onclick={() => run(item.id, () => api.deployManagedContainer(item.id))}>Deploy</button>
+									<button class="btn subtle" disabled={busy === item.id} onclick={() => run(item.id, () => api.deployManagedContainer(item.id))}><Icon name="Rocket" size={13} /> Deploy</button>
 								{/if}
 								{#if can('containers.control')}
 									{#if item.status === 'running'}
-										<button class="btn subtle" disabled={busy === item.id} onclick={() => run(item.id, () => api.managedContainerAction(item.id, 'stop'))}>Stop</button>
-										<button class="btn subtle" disabled={busy === item.id} onclick={() => run(item.id, () => api.managedContainerAction(item.id, 'restart'))}>Restart</button>
+										<button class="btn subtle" disabled={busy === item.id} onclick={() => run(item.id, () => api.managedContainerAction(item.id, 'stop'))}><Icon name="StopCircle" size={13} /> Stop</button>
+										<button class="btn subtle" disabled={busy === item.id} onclick={() => run(item.id, () => api.managedContainerAction(item.id, 'restart'))}><Icon name="Refresh" size={13} /> Restart</button>
 									{:else}
-										<button class="btn subtle" disabled={busy === item.id} onclick={() => run(item.id, () => api.managedContainerAction(item.id, 'start'))}>Start</button>
+										<button class="btn subtle" disabled={busy === item.id} onclick={() => run(item.id, () => api.managedContainerAction(item.id, 'start'))}><Icon name="Play" size={13} /> Start</button>
 									{/if}
 								{/if}
 								{#if can('containers.deploy')}
-									<button class="btn subtle" disabled={busy === item.id} onclick={() => run(item.id, () => api.rollbackManagedContainer(item.id))}>Rollback</button>
-									<button class="btn subtle" onclick={() => beginEdit(item)}>Edit</button>
+									<button class="btn subtle" disabled={busy === item.id} onclick={() => run(item.id, () => api.rollbackManagedContainer(item.id))}><Icon name="Undo" size={13} /> Rollback</button>
+									<button class="btn subtle" onclick={() => beginEdit(item)}><Icon name="Edit" size={13} /> Edit</button>
 								{/if}
 								{#if can('containers.delete')}
-									<button class="btn danger" disabled={busy === item.id} onclick={() => run(item.id, () => api.deleteManagedContainer(item.id))}>Delete</button>
+									<button class="btn danger" disabled={busy === item.id} onclick={() => run(item.id, () => api.deleteManagedContainer(item.id))}><Icon name="Trash" size={13} /> Delete</button>
 								{/if}
 							</div>
 						</td>
@@ -153,12 +155,17 @@
 				{/each}
 			</tbody>
 		</table>
+		</div>
 	{/if}
 </section>
 
 <style>
+	.section-head > div {
+		flex: 1 1 260px;
+	}
 	.section-head {
 		display: flex;
+		flex-wrap: wrap;
 		justify-content: space-between;
 		align-items: flex-start;
 		gap: 16px;

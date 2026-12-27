@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import { api } from '../api.js';
 	import ProviderCard from './ProviderCard.svelte';
+	import Icon from '../Icon.svelte';
 
 	let { data, onsaved } = $props();
 
@@ -57,7 +58,7 @@
 		Redirect URL
 		<span class="line">
 			<input bind:value={form.redirectUrl} autocomplete="off" spellcheck="false" />
-			<button class="btn subtle" type="button" onclick={copy}>{copied ? 'Copied' : 'Copy'}</button>
+			<button class="btn subtle" type="button" onclick={copy}><Icon name={copied ? 'Check' : 'Copy'} size={13} /> {copied ? 'Copied' : 'Copy'}</button>
 		</span>
 	</label>
 	<p class="muted">Create a web application with your provider and give it this redirect URL. It answers with the details below.</p>

@@ -141,14 +141,14 @@
 		{#if can('services.control')}
 			<span class="narrow-only at-boot muted">At boot {@render boot(u, busy)}</span>
 			{#if u.active === 'active'}
-				<button class="btn subtle small" disabled={busy} onclick={() => request(u.name, 'restart')}>Restart</button>
-				<button class="btn subtle small" disabled={busy} onclick={() => request(u.name, 'stop')}>Stop</button>
+				<button class="btn subtle small" disabled={busy} onclick={() => request(u.name, 'restart')}><Icon name="Refresh" size={13} /> Restart</button>
+				<button class="btn subtle small" disabled={busy} onclick={() => request(u.name, 'stop')}><Icon name="StopCircle" size={13} /> Stop</button>
 			{:else}
-				<button class="btn subtle small" disabled={busy} onclick={() => request(u.name, 'start')}>Start</button>
+				<button class="btn subtle small" disabled={busy} onclick={() => request(u.name, 'start')}><Icon name="Play" size={13} /> Start</button>
 			{/if}
 		{/if}
 		{#if can('server.logs')}
-			<button class="btn subtle small" onclick={() => (logsFor = u.name)}>Logs</button>
+			<button class="btn subtle small" onclick={() => (logsFor = u.name)}><Icon name="Document" size={13} /> Logs</button>
 		{/if}
 	</div>
 {/snippet}

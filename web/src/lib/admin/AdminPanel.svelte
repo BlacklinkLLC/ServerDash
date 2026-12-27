@@ -28,9 +28,9 @@
 			name: 'People',
 			items: [
 				{ id: 'users', label: 'Users', icon: 'Users', need: ['users.manage'], about: 'Who can sign in, and what role they have.' },
-				{ id: 'roles', label: 'Roles', icon: 'Shield', need: ['users.manage'], about: 'What each role lets people do.' },
+				{ id: 'roles', label: 'Roles', icon: 'UsersConfigure', need: ['users.manage'], about: 'What each role lets people do.' },
 				// Setting it up and approving people are separate permissions.
-				{ id: 'sso', label: 'Single sign-on', icon: 'Key', need: ['sso.manage', 'users.manage'], about: 'Let people sign in with an account they already have.' },
+				{ id: 'sso', label: 'Single sign-on', icon: 'Passkey', need: ['sso.manage', 'users.manage'], about: 'Let people sign in with an account they already have.' },
 			],
 		},
 		{
@@ -38,14 +38,14 @@
 			items: [
 				{ id: 'branding', label: 'Branding', icon: 'Flag', need: ['settings.manage'], about: 'The name, logo and sign-in page everyone sees.' },
 				{ id: 'look', label: 'Default look', icon: 'Palette', need: ['settings.manage'], about: 'How the app looks for everyone who has not picked their own.' },
-				{ id: 'dashboard', label: 'Dashboard', icon: 'Layout', need: ['settings.manage'], about: 'What the dashboard shows, unless someone has arranged their own.' },
+				{ id: 'dashboard', label: 'Dashboard', icon: 'Grid', need: ['settings.manage'], about: 'What the dashboard shows, unless someone has arranged their own.' },
 			],
 		},
 		{
 			name: 'System',
 			items: [
 				{ id: 'alerts', label: 'Alerts', icon: 'Bell', need: ['alerts.manage'], about: "Get an email when something goes wrong, and another when it's fixed." },
-				{ id: 'audit', label: 'Audit log', icon: 'Document', need: ['audit.view'], about: 'Who did what, and when.' },
+				{ id: 'audit', label: 'Audit log', icon: 'Fingerprint', need: ['audit.view'], about: 'Who did what, and when.' },
 				{ id: 'updates', label: 'Updates', icon: 'Download', need: ['updates.manage'], about: 'Get the latest version of ServerDash.' },
 			],
 		},

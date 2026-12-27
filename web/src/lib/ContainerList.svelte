@@ -5,6 +5,7 @@
 	import NicknameLabel from './NicknameLabel.svelte';
 	import { api } from './api.js';
 	import { can } from './access.svelte.js';
+	import Icon from './Icon.svelte';
 
 	let { containers, onaction, canAdopt = false, managedIds = new Set(), onadopt } = $props();
 
@@ -29,7 +30,8 @@
 </script>
 
 <section>
-	<h2>Services</h2>
+	<h2><Icon name="Container" size={20} /> Services</h2>
+	<div class="table-scroll">
 	<table class="token-table">
 		<thead>
 			<tr>
@@ -62,32 +64,33 @@
 						{/if}
 					</td>
 					<td><StatusBadge state={c.state} /></td>
-					<td class="muted">{c.image}</td>
+					<td class="muted image">{c.image}</td>
 					<td class="muted">{c.ports.map((p) => `${p.publicPort || ''}${p.publicPort ? ':' : ''}${p.privatePort}`).join(', ') || '—'}</td>
 					<td class="actions">
 						{#if can('containers.control')}
 							<button class="btn subtle" disabled={pending.has(c.id)} onclick={() => run(c.state === 'running' ? 'stop' : 'start', c.id)}>
-								{c.state === 'running' ? 'Stop' : 'Start'}
+								<Icon name={c.state === 'running' ? 'StopCircle' : 'Play'} size={13} /> {c.state === 'running' ? 'Stop' : 'Start'}
 							</button>
-							<button class="btn subtle" disabled={pending.has(c.id)} onclick={() => run('restart', c.id)}>Restart</button>
+							<button class="btn subtle" disabled={pending.has(c.id)} onclick={() => run('restart', c.id)}><Icon name="Refresh" size={13} /> Restart</button>
 						{/if}
 						{#if canAdopt && !managedIds.has(c.id)}
-							<button class="btn subtle" disabled={pending.has(c.id)} onclick={() => run('adopt', c.id)}>Manage</button>
+							<button class="btn subtle" disabled={pending.has(c.id)} onclick={() => run('adopt', c.id)}><Icon name="Wrench" size={13} /> Manage</button>
 						{/if}
 						{#if can('containers.logs')}
-							<button class="btn subtle" onclick={() => (logsFor = c)}>Logs</button>
+							<button class="btn subtle" onclick={() => (logsFor = c)}><Icon name="Document" size={13} /> Logs</button>
 						{/if}
 						{#if can('containers.terminal') && c.state === 'running'}
-							<button class="btn subtle" onclick={() => (terminalFor = c)}>Terminal</button>
+							<button class="btn subtle" onclick={() => (terminalFor = c)}><Icon name="Terminal" size={13} /> Terminal</button>
 						{/if}
 						{#if can('containers.delete')}
-							<button class="btn danger" disabled={pending.has(c.id)} onclick={() => confirm(`Remove container ${c.name}?`) && run('remove', c.id)}>Remove</button>
+							<button class="btn danger" disabled={pending.has(c.id)} onclick={() => confirm(`Remove container ${c.name}?`) && run('remove', c.id)}><Icon name="Trash" size={13} /> Remove</button>
 						{/if}
 					</td>
 				</tr>
 			{/each}
 		</tbody>
 	</table>
+	</div>
 </section>
 
 {#if logsFor}
@@ -105,9 +108,17 @@
 	.muted {
 		color: var(--muted-strong);
 	}
+	.image {
+		min-width: 130px;
+		overflow-wrap: anywhere;
+	}
 	.actions {
 		display: flex;
 		gap: 6px;
+	}
+	.actions .btn {
+		padding: 8px 10px;
+		white-space: nowrap;
 	}
 	.tag {
 		display: inline-block;

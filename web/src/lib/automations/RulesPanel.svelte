@@ -1,5 +1,6 @@
 <script>
 	import { api } from '../api.js';
+	import Icon from '../Icon.svelte';
 
 	let rules = $state({});
 	let error = $state(null);
@@ -72,7 +73,7 @@
 
 	<section class="rule">
 		<header>
-			<h3>Auto-restart unhealthy containers</h3>
+			<h3><Icon name="HeartPulse" size={17} /> Auto-restart unhealthy containers</h3>
 			<label class="toggle">
 				<input type="checkbox" checked={rules.auto_restart_unhealthy?.enabled} onchange={(e) => toggleUnhealthy(e.target.checked)} />
 				Enabled
@@ -83,7 +84,7 @@
 
 	<section class="rule">
 		<header>
-			<h3>Prune unused resources</h3>
+			<h3><Icon name="Trash" size={17} /> Prune unused resources</h3>
 			<label class="toggle">
 				<input type="checkbox" checked={rules.prune?.enabled} onchange={(e) => savePrune(e.target.checked, pruneSchedule)} />
 				Enabled
@@ -95,7 +96,7 @@
 				Cron schedule
 				<input bind:value={pruneSchedule} onchange={() => savePrune(rules.prune?.enabled ?? false, pruneSchedule)} placeholder="0 3 * * *" />
 			</label>
-			<button class="btn subtle" onclick={pruneNow} disabled={pruning}>{pruning ? 'Pruning…' : 'Run now'}</button>
+			<button class="btn subtle" onclick={pruneNow} disabled={pruning}><Icon name="Play" size={13} /> {pruning ? 'Pruning…' : 'Run now'}</button>
 		</div>
 		{#if pruneReport}
 			<p class="muted">
@@ -107,7 +108,7 @@
 
 	<section class="rule">
 		<header>
-			<h3>Scheduled backups</h3>
+			<h3><Icon name="Save" size={17} /> Scheduled backups</h3>
 			<label class="toggle">
 				<input type="checkbox" checked={rules.backup?.enabled} onchange={(e) => saveBackup(e.target.checked, backupSchedule)} />
 				Enabled
@@ -132,7 +133,7 @@
 				<input bind:value={backupDest} placeholder="/backups" />
 			</label>
 		</div>
-		<button class="btn subtle" onclick={() => saveBackup(rules.backup?.enabled ?? false, backupSchedule)}>Save backup config</button>
+		<button class="btn subtle" onclick={() => saveBackup(rules.backup?.enabled ?? false, backupSchedule)}><Icon name="Save" size={13} /> Save backup config</button>
 	</section>
 </div>
 

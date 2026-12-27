@@ -108,7 +108,7 @@
 
 	{#if adding}
 		<form class="set-card" onsubmit={createUser}>
-			<header><h3>Add user</h3></header>
+			<header><h3><Icon name="UserPlus" size={17} /> Add user</h3></header>
 			<div class="pad fields">
 				<label>Username <input bind:value={newUsername} minlength="3" autocomplete="off" required /></label>
 				<label>Password <input type="password" bind:value={newPassword} minlength="8" autocomplete="new-password" required /></label>
@@ -125,7 +125,7 @@
 					</p>
 				{/if}
 				<div class="buttons">
-					<button class="btn primary" type="submit">Create</button>
+					<button class="btn primary" type="submit"><Icon name="UserPlus" size={13} /> Create</button>
 					<button class="btn subtle" type="button" onclick={() => (adding = false)}>Cancel</button>
 				</div>
 			</div>
@@ -146,13 +146,13 @@
 						</select>
 					{/if}
 					{#if u.manageable}
-						<button class="btn subtle" onclick={() => ((resettingFor = u), (resetPassword = ''))}>Reset password</button>
+						<button class="btn subtle" onclick={() => ((resettingFor = u), (resetPassword = ''))}><Icon name="Key" size={13} /> Reset password</button>
 					{/if}
 					{#if u.manageable && u.avatarUrl && u.id !== currentUserId}
-						<button class="btn subtle" onclick={() => removePicture(u)}>Remove picture</button>
+						<button class="btn subtle" onclick={() => removePicture(u)}><Icon name="Picture" size={13} /> Remove picture</button>
 					{/if}
 					{#if u.manageable && u.id !== currentUserId}
-						<button class="btn danger" onclick={() => remove(u)}>Delete</button>
+						<button class="btn danger" onclick={() => remove(u)}><Icon name="Trash" size={13} /> Delete</button>
 					{/if}
 				</div>
 			</div>

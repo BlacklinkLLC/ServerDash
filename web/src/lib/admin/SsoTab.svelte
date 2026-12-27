@@ -4,6 +4,7 @@
 	import OidcForm from './OidcForm.svelte';
 	import AccessForm from './AccessForm.svelte';
 	import SsoPeople from './SsoPeople.svelte';
+	import Icon from '../Icon.svelte';
 
 	let { currentUserId, onpeople } = $props();
 
@@ -44,7 +45,7 @@
 	{#if me && !data.you.userId && can('users.manage')}
 		<div class="you">
 			<span>Cloudflare Access knows you as <strong>{me}</strong>. Link that to your account to skip the password next time.</span>
-			<button class="btn primary" onclick={linkMe}>Link to my account</button>
+			<button class="btn primary" onclick={linkMe}><Icon name="Link" size={13} /> Link to my account</button>
 		</div>
 	{/if}
 

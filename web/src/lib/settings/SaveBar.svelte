@@ -1,4 +1,5 @@
 <script>
+	import Icon from '../Icon.svelte';
 	// Stays at the bottom of the window while there is something to save.
 	let { dirty, busy = false, error = null, done = false, onsave, ondiscard } = $props();
 </script>
@@ -11,8 +12,8 @@
 			<span role="status">{dirty ? 'You have unsaved changes.' : 'Saved.'}</span>
 		{/if}
 		{#if dirty}
-			<button class="btn subtle" type="button" disabled={busy} onclick={ondiscard}>Discard</button>
-			<button class="btn primary" type="button" disabled={busy} onclick={onsave}>{busy ? 'Saving…' : 'Save'}</button>
+			<button class="btn subtle" type="button" disabled={busy} onclick={ondiscard}><Icon name="Undo" size={13} /> Discard</button>
+			<button class="btn primary" type="button" disabled={busy} onclick={onsave}><Icon name="Save" size={13} /> {busy ? 'Saving…' : 'Save'}</button>
 		{/if}
 	</div>
 {/if}

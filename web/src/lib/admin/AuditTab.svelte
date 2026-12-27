@@ -1,6 +1,7 @@
 <script>
 	import { api } from '../api.js';
 	import { areas, describe, results } from '../audit.js';
+	import Icon from '../Icon.svelte';
 
 	let user = $state('');
 	let area = $state('');
@@ -69,8 +70,8 @@
 		<label>From <input type="date" bind:value={from} max={to || undefined} /></label>
 		<label>To <input type="date" bind:value={to} min={from || undefined} /></label>
 		<span class="export">
-			<a class="btn subtle" href={api.auditExportUrl(filters, 'csv')} download>Export CSV</a>
-			<a class="btn subtle" href={api.auditExportUrl(filters, 'json')} download>Export JSON</a>
+			<a class="btn subtle" href={api.auditExportUrl(filters, 'csv')} download><Icon name="Download" size={13} /> Export CSV</a>
+			<a class="btn subtle" href={api.auditExportUrl(filters, 'json')} download><Icon name="Download" size={13} /> Export JSON</a>
 		</span>
 	</div>
 
@@ -99,7 +100,7 @@
 		</table>
 	</div>
 	{#if more}
-		<button class="btn subtle more" disabled={loading} onclick={() => load(true)}>Show older</button>
+		<button class="btn subtle more" disabled={loading} onclick={() => load(true)}><Icon name="ChevronsDown" size={13} /> Show older</button>
 	{/if}
 </div>
 

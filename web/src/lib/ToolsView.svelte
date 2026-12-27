@@ -19,15 +19,15 @@
 		{
 			name: 'System',
 			items: [
-				{ id: 'processes', label: 'Processes', icon: 'CPU', need: 'server.processes', about: 'What is running, and what it uses.' },
-				{ id: 'services', label: 'Services', icon: 'Server', need: 'services.view', about: 'Programs that systemd runs in the background.' },
+				{ id: 'processes', label: 'Processes', icon: 'Activity', need: 'server.processes', about: 'What is running, and what it uses.' },
+				{ id: 'services', label: 'Services', icon: 'Blocks', need: 'services.view', about: 'Programs that systemd runs in the background.' },
 				{ id: 'logs', label: 'System logs', icon: 'Document', need: 'server.logs', about: 'Messages from the system and its services.' },
 			],
 		},
 		{
 			name: 'Network',
 			items: [
-				{ id: 'ports', label: 'Open ports', icon: 'Connect', need: 'server.processes', about: 'Programs waiting for connections.' },
+				{ id: 'ports', label: 'Open ports', icon: 'RadioTower', need: 'server.processes', about: 'Programs waiting for connections.' },
 				{ id: 'network', label: 'Interfaces', icon: 'Ethernet', about: 'Network connections and their traffic.' },
 			],
 		},
