@@ -372,7 +372,9 @@ To write your own, see [plugins/README.md](plugins/README.md) and the example in
 
 Admin → Updates compares ServerDash's own git checkout against its remote (`git fetch`, then `HEAD` against `origin/<branch>`). If something new is available, one click pulls and redeploys it.
 
-**Requirements:** set `SERVERDASH_INSTALL_DIR` to the checkout's path on the host, and mount it into the container at the same path. This is the same requirement as the workflow git blocks, and the same `:Z` note applies on SELinux hosts.
+**Native installs** need no setup: ServerDash finds its checkout by itself, and compares the version that's running, not just the files on disk.
+
+**Containers** need the checkout mounted at the same path as on the host. Admin → Updates shows the exact line to add to `docker-compose.yml`. Set `SERVERDASH_INSTALL_DIR` only if ServerDash can't find the folder. This is the same requirement as the workflow git blocks, and the same `:Z` note applies on SELinux hosts.
 
 Unlike those workflow blocks, self-update does not need `security_opt: label=disable`. The `git pull` runs directly in ServerDash's container, but the `docker compose up -d --build` runs in a separate, short-lived helper container. That helper is started with `docker run -d` from the image ServerDash is already running, so nothing extra needs pulling. It is unconfined on its own and exits once the rebuild has been handed off.
 

@@ -1,5 +1,6 @@
 <script>
 	import { api } from '../api.js';
+	import Icon from '../Icon.svelte';
 
 	let status = $state(null);
 	let error = $state(null);
@@ -47,13 +48,21 @@
 	{#if checking}
 		<p class="muted">Checking…</p>
 	{:else if !status?.enabled}
-		<p class="muted">
-			Self-update isn't configured. Set <code>SERVERDASH_INSTALL_DIR</code> to ServerDash's git checkout path on the host,
-			mounted into this container at the same path, to enable this.
-		</p>
+		{#if status?.directory}
+			<div class="block">
+				<p>ServerDash was installed from <code>{status.directory}</code>, but its container can't open that folder. To update from here, add this line under <code>volumes:</code> in <code>docker-compose.yml</code>, then run <code>docker compose up -d</code>:</p>
+				<pre>- {status.directory}:{status.directory}</pre>
+				<p class="muted">On Fedora, RHEL and other systems with SELinux, end the line with <code>:Z</code>.</p>
+			</div>
+		{:else}
+			<p class="muted">
+				ServerDash couldn't find the git checkout it was installed from, so it can't update itself. If there is one, set
+				<code>SERVERDASH_INSTALL_DIR</code> to its folder in <code>.env</code> and restart ServerDash.
+			</p>
+		{/if}
 	{:else if status.error}
 		<p class="error">{status.error}</p>
-		<button class="btn subtle" onclick={check}>Retry</button>
+		<button class="btn subtle" onclick={check}><Icon name="Refresh" size={13} /> Retry</button>
 	{:else if applied}
 		<div class="block">
 			<p>Update triggered — rebuilding and restarting now. This page will reconnect once it's back.</p>
@@ -77,9 +86,9 @@
 			{/if}
 
 			<div class="row">
-				<button class="btn subtle" onclick={check}>Check again</button>
+				<button class="btn subtle" onclick={check}><Icon name="Refresh" size={13} /> Check again</button>
 				{#if status.commitsBehind > 0}
-					<button class="btn primary" onclick={apply} disabled={applying}>{applying ? 'Updating…' : 'Update now'}</button>
+					<button class="btn primary" onclick={apply} disabled={applying}><Icon name="Download" size={13} /> {applying ? 'Updating…' : 'Update now'}</button>
 				{/if}
 			</div>
 		</div>
@@ -97,6 +106,19 @@
 		color: var(--muted);
 		font-size: 13px;
 		max-width: 640px;
+	}
+	.block p {
+		margin: 0;
+		font-size: 13px;
+		line-height: 1.5;
+	}
+	pre {
+		margin: 0;
+		padding: 10px 12px;
+		overflow-x: auto;
+		border-radius: 8px;
+		background: var(--sur2);
+		font-size: 12px;
 	}
 	.muted {
 		color: var(--muted-strong);

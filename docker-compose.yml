@@ -23,8 +23,8 @@ services:
       # Used by a workflow's "Rebuild & Run" block, and by the self-update
       # panel's rebuild step; see the mount notes further down.
       SERVERDASH_COMPOSE_CMD: "${SERVERDASH_COMPOSE_CMD:-docker compose}"
-      # Self-update (optional): only needed if you uncomment the install-dir
-      # mount below. Enables Admin → Updates.
+      # Self-update: found by itself once the install-dir mount below is
+      # uncommented, so this rarely needs a value.
       SERVERDASH_INSTALL_DIR: "${SERVERDASH_INSTALL_DIR:-}"
       # Set by the installer's browser setup option: must be entered on the
       # first-run setup screen before the admin account can be created.
@@ -79,8 +79,7 @@ services:
       # projects (not /tmp — see the note on security_opt below).
       # - /opt:/opt
       #
-      # Self-update (optional): set SERVERDASH_INSTALL_DIR above to this
-      # same path to enable Admin → Updates for this checkout.
+      # Self-update (optional): uncomment to enable Admin → Updates.
       # - ${PWD}:${PWD}
     # On SELinux-enforcing hosts (Fedora/RHEL/CentOS) only: the mounted
     # directories above need :Z (e.g. "/opt:/opt:Z") to be readable at all.

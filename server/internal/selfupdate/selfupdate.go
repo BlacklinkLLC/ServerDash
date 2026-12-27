@@ -20,13 +20,20 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"os/user"
+	"path/filepath"
+	"runtime/debug"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
 type Status struct {
-	Enabled       bool     `json:"enabled"`
+	Enabled bool `json:"enabled"`
+	// Directory is set while Enabled is false when the checkout was found on
+	// the host but isn't mounted into this container.
+	Directory     string   `json:"directory,omitempty"`
 	Branch        string   `json:"branch,omitempty"`
 	CurrentCommit string   `json:"currentCommit,omitempty"`
 	RemoteCommit  string   `json:"remoteCommit,omitempty"`
@@ -46,11 +53,46 @@ func gitArgs(dir string, args ...string) []string {
 	return append([]string{"-c", "safe.directory=" + dir, "-C", dir}, args...)
 }
 
+// runGit runs git as whoever owns the checkout. ServerDash runs as root, and
+// files root leaves in .git would stop the owner from using git there.
 func runGit(ctx context.Context, dir string, args ...string) (string, error) {
+	if owner := checkoutOwner(dir); owner != nil {
+		if out, err := gitAs(ctx, owner, dir, args...); err == nil {
+			return out, nil
+		}
+		// Older versions did leave such files, and only root can get past
+		// those.
+	}
+	return gitAs(ctx, nil, dir, args...)
+}
+
+// checkoutOwner is nil when there's no need, or no way, to switch user.
+func checkoutOwner(dir string) *syscall.Credential {
+	st, err := os.Stat(dir)
+	if err != nil || os.Geteuid() != 0 {
+		return nil
+	}
+	sys, ok := st.Sys().(*syscall.Stat_t)
+	if !ok || sys.Uid == 0 {
+		return nil
+	}
+	return &syscall.Credential{Uid: sys.Uid, Gid: sys.Gid}
+}
+
+func gitAs(ctx context.Context, owner *syscall.Credential, dir string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, gitTimeout)
 	defer cancel()
 
 	cmd := exec.CommandContext(ctx, "git", gitArgs(dir, args...)...)
+	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	if owner != nil {
+		cmd.SysProcAttr = &syscall.SysProcAttr{Credential: owner}
+		home := "/"
+		if u, err := user.LookupId(strconv.FormatUint(uint64(owner.Uid), 10)); err == nil {
+			home = u.HomeDir
+		}
+		cmd.Env = append(cmd.Env, "HOME="+home)
+	}
 	var out bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &out
@@ -60,9 +102,55 @@ func runGit(ctx context.Context, dir string, args ...string) (string, error) {
 	return strings.TrimSpace(out.String()), nil
 }
 
-// CheckStatus fetches from origin and reports how far the local checkout
-// is behind it. dir == "" (SERVERDASH_INSTALL_DIR unset) means the feature
-// isn't configured, reported as Enabled: false rather than an error.
+// ComposeDir finds the host directory this container was started from, which
+// Docker Compose notes on every container it makes. Empty if it wasn't.
+func ComposeDir(ctx context.Context) string {
+	hostname, err := os.Hostname()
+	if err != nil {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "docker", "inspect", "--format", `{{index .Config.Labels "com.docker.compose.project.working_dir"}}`, hostname).Output()
+	dir := strings.TrimSpace(string(out))
+	if err != nil || !filepath.IsAbs(dir) {
+		return ""
+	}
+	return dir
+}
+
+// IsCheckout reports whether dir is a git checkout this process can see.
+func IsCheckout(dir string) bool {
+	_, err := os.Stat(filepath.Join(dir, ".git"))
+	return dir != "" && err == nil
+}
+
+// builtCommit is the commit this program was built from, if Go noted it.
+func builtCommit() string {
+	if info, ok := debug.ReadBuildInfo(); ok {
+		for _, s := range info.Settings {
+			if s.Key == "vcs.revision" {
+				return s.Value
+			}
+		}
+	}
+	return ""
+}
+
+// runningCommit is what to compare with the remote. The checkout can be ahead
+// of the running program, when it was pulled or pushed from without a rebuild.
+func runningCommit(ctx context.Context, dir, built, remote string) string {
+	if built != "" {
+		if _, err := runGit(ctx, dir, "merge-base", "--is-ancestor", built, remote); err == nil {
+			return built
+		}
+	}
+	return "HEAD"
+}
+
+// CheckStatus fetches from origin and reports how far the running version
+// is behind it. dir == "" means the checkout is unknown, reported as
+// Enabled: false rather than an error.
 func CheckStatus(ctx context.Context, dir string) Status {
 	if dir == "" {
 		return Status{Enabled: false}
@@ -81,12 +169,13 @@ func CheckStatus(ctx context.Context, dir string) Status {
 	}
 	status.Branch = branch
 
-	if _, err := runGit(ctx, dir, "fetch", "--quiet", "origin", branch); err != nil {
+	if _, err := runGit(ctx, dir, "fetch", "--quiet", "--no-write-fetch-head", "origin", branch); err != nil {
 		status.Error = err.Error()
 		return status
 	}
 
-	current, err := runGit(ctx, dir, "rev-parse", "--short", "HEAD")
+	base := runningCommit(ctx, dir, builtCommit(), "origin/"+branch)
+	current, err := runGit(ctx, dir, "rev-parse", "--short", base)
 	if err != nil {
 		status.Error = err.Error()
 		return status
@@ -100,13 +189,13 @@ func CheckStatus(ctx context.Context, dir string) Status {
 	}
 	status.RemoteCommit = remote
 
-	countOut, err := runGit(ctx, dir, "rev-list", "--count", "HEAD.."+"origin/"+branch)
+	countOut, err := runGit(ctx, dir, "rev-list", "--count", base+"..origin/"+branch)
 	if err == nil {
 		status.CommitsBehind, _ = strconv.Atoi(countOut)
 	}
 
 	if status.CommitsBehind > 0 {
-		logOut, err := runGit(ctx, dir, "log", "--oneline", "--max-count=20", "HEAD.."+"origin/"+branch)
+		logOut, err := runGit(ctx, dir, "log", "--oneline", "--max-count=20", base+"..origin/"+branch)
 		if err == nil && logOut != "" {
 			status.Log = strings.Split(logOut, "\n")
 		}
@@ -127,7 +216,7 @@ func CheckStatus(ctx context.Context, dir string) Status {
 // otherwise kill it as a child of this process.
 func Apply(ctx context.Context, dir string, composeCmd, nativeCmd []string) error {
 	if dir == "" {
-		return fmt.Errorf("self-update isn't configured (SERVERDASH_INSTALL_DIR is unset)")
+		return fmt.Errorf("self-update isn't configured (ServerDash doesn't know where its git checkout is)")
 	}
 
 	branch, err := runGit(ctx, dir, "rev-parse", "--abbrev-ref", "HEAD")

@@ -36,11 +36,10 @@ type Config struct {
 	// self-update panel) runs, split on spaces (e.g. "docker compose" or
 	// "podman-compose").
 	ComposeCmd []string
-	// InstallDir is ServerDash's own git checkout on the host, mounted into
-	// this container at the same path — same requirement as a workflow's
-	// git_pull/compose_up blocks. Empty disables the self-update panel
-	// rather than erroring, since most Kubernetes/other-install-method
-	// deployments won't have this.
+	// InstallDir is ServerDash's own git checkout. A native install finds it
+	// from where its program is. Empty means unknown: a container then looks
+	// for its Compose directory (selfupdate.ComposeDir), and if that isn't
+	// mounted either, the self-update panel says so.
 	InstallDir string
 	// WebDir, when set, is the built dashboard (web/dist) the Go server
 	// serves itself — the native install's single-process mode.
@@ -74,6 +73,10 @@ type Config struct {
 
 func Load() Config {
 	dbPath := getEnv("SERVERDASH_DB_PATH", "./serverdash.db")
+	// An empty value counts as not set. .env files made from older examples
+	// have one, and systemd prefers it over the path in the service file.
+	exe, _ := os.Executable()
+	checkout := nativeCheckout(exe)
 	return Config{
 		ListenAddr: listenAddr(),
 		DockerHost: resolveDockerHost(),
@@ -83,9 +86,9 @@ func Load() Config {
 		Kubeconfig: getEnv("SERVERDASH_KUBECONFIG", ""),
 		DataDir:    getEnv("SERVERDASH_DATA_DIR", filepath.Dir(dbPath)),
 		ComposeCmd: strings.Fields(getEnv("SERVERDASH_COMPOSE_CMD", "docker compose")),
-		InstallDir: getEnv("SERVERDASH_INSTALL_DIR", ""),
+		InstallDir: getEnv("SERVERDASH_INSTALL_DIR", checkout),
 		WebDir:     getEnv("SERVERDASH_WEB_DIR", ""),
-		UpdateCmd:  strings.Fields(getEnv("SERVERDASH_UPDATE_CMD", "")),
+		UpdateCmd:  strings.Fields(getEnv("SERVERDASH_UPDATE_CMD", defaultUpdateCmd(checkout))),
 		SetupCode:  takeSecretEnv("SERVERDASH_SETUP_CODE"),
 		PluginsDir: getEnv("SERVERDASH_PLUGINS_DIR", defaultPluginsDir()),
 
@@ -154,6 +157,37 @@ func takeSecretEnv(key string) string {
 	v := strings.TrimSpace(os.Getenv(key))
 	_ = os.Unsetenv(key)
 	return v
+}
+
+// nativeCheckout returns the git checkout a native install runs from: its
+// program is <checkout>/bin/serverdash. Anything else gives "".
+func nativeCheckout(exe string) string {
+	if real, err := filepath.EvalSymlinks(exe); err == nil {
+		exe = real
+	}
+	bin := filepath.Dir(exe)
+	dir := filepath.Dir(bin)
+	if filepath.Base(bin) != "bin" {
+		return ""
+	}
+	for _, need := range []string{".git", "server/go.mod", "scripts/build-native.sh"} {
+		if _, err := os.Stat(filepath.Join(dir, need)); err != nil {
+			return ""
+		}
+	}
+	return dir
+}
+
+// defaultUpdateCmd is the command the installer sets up, if it's there.
+func defaultUpdateCmd(checkout string) string {
+	const cli = "/usr/local/bin/serverdash"
+	if checkout == "" {
+		return ""
+	}
+	if _, err := os.Stat(cli); err != nil {
+		return ""
+	}
+	return cli + " update"
 }
 
 // getEnvInt falls back, with a log line, when the value isn't a whole number
