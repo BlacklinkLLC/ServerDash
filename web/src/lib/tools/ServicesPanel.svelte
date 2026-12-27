@@ -1,6 +1,7 @@
 <script>
 	import { api } from '../api.js';
 	import Icon from '../Icon.svelte';
+	import { serviceState } from './data.js';
 	import JournalViewer from './JournalViewer.svelte';
 	import { can } from '../access.svelte.js';
 
@@ -13,6 +14,7 @@
 	let pending = $state(new Set());
 	let logsFor = $state(null);
 	let confirming = $state(null); // { name, action }
+	const done = { start: 'Started', stop: 'Stopped', restart: 'Restarted', enable: 'Will now start at boot:', disable: 'Will no longer start at boot:' };
 
 	async function load() {
 		try {
@@ -32,22 +34,24 @@
 		loaded: units.filter((u) => u.load === 'loaded').length,
 	});
 
+	let choices = $derived([
+		['loaded', 'Loaded', counts.loaded],
+		['running', 'Running', counts.running],
+		['failed', 'Failed', counts.failed],
+		['all', 'All installed', units.length],
+	]);
+
 	let visible = $derived.by(() => {
 		const q = filter.trim().toLowerCase();
-		return units.filter((u) => {
+		const list = units.filter((u) => {
 			if (show === 'loaded' && u.load !== 'loaded') return false;
 			if (show === 'running' && u.sub !== 'running') return false;
 			if (show === 'failed' && u.active !== 'failed') return false;
 			return !q || u.name.toLowerCase().includes(q) || u.description.toLowerCase().includes(q);
 		});
+		// Failed ones first: they're usually why someone is here.
+		return list.sort((a, b) => (b.active === 'failed') - (a.active === 'failed'));
 	});
-
-	function stateClass(u) {
-		if (u.active === 'failed') return 'danger';
-		if (u.active === 'active') return 'success';
-		if (u.active === 'activating' || u.active === 'reloading') return 'info';
-		return 'muted';
-	}
 
 	// Stopping/disabling can take a host service offline, so those ask first.
 	function request(name, action) {
@@ -60,7 +64,7 @@
 		pending = new Set([...pending, name]);
 		try {
 			await api.serviceAction(name, action);
-			flash = `${action[0].toUpperCase()}${action.slice(1)} ${name}: done`;
+			flash = `${done[action]} ${name}`;
 			setTimeout(() => (flash = null), 4000);
 			await load();
 		} catch (e) {
@@ -69,73 +73,89 @@
 			pending = new Set([...pending].filter((p) => p !== name));
 		}
 	}
+	// Hidden columns still count in a colspan, and would add empty ones.
+	let width = $state(innerWidth);
+	let columns = $derived(width > 720 ? 4 : 2);
 </script>
 
-<div class="summary">
-	<button class="chip" class:on={show === 'running'} onclick={() => (show = 'running')}>
-		<span class="status-dot good"></span><b>{counts.running}</b> running
-	</button>
-	<button class="chip" class:on={show === 'failed'} onclick={() => (show = 'failed')}>
-		<span class="status-dot {counts.failed ? 'critical' : ''}"></span><b>{counts.failed}</b> failed
-	</button>
-	<button class="chip" class:on={show === 'loaded'} onclick={() => (show = 'loaded')}><b>{counts.loaded}</b> loaded</button>
-	<button class="chip" class:on={show === 'all'} onclick={() => (show = 'all')}><b>{units.length}</b> installed</button>
-</div>
+<svelte:window bind:innerWidth={width} />
 
 <div class="toolbar">
-	<input placeholder="Filter services…" bind:value={filter} />
-	<button class="btn subtle" onclick={load}><Icon name="Refresh" size={13} /> Refresh</button>
-	<span class="muted count">{visible.length} shown</span>
+	<label class="search grow"><Icon name="Search" size={14} /><input aria-label="Filter services" placeholder="Name or description" bind:value={filter} /></label>
+	<div class="choices" role="group" aria-label="Show">
+		{#each choices as [id, label, n] (id)}
+			<button aria-pressed={show === id} onclick={() => (show = id)}>
+				{#if id === 'failed' && n}<span class="status-dot critical"></span>{/if}{label} {#if !loading}<b>{n}</b>{/if}
+			</button>
+		{/each}
+	</div>
+	<button class="btn subtle icon-only" title="Refresh" aria-label="Refresh" onclick={load}><Icon name="Refresh" size={14} /></button>
 </div>
 
-{#if error}<p class="error">{error}</p>{/if}
-{#if flash}<p class="flash">{flash}</p>{/if}
+{#if error}<p class="error" role="alert">{error}</p>{/if}
+{#if flash}<p class="flash" role="status">{flash}</p>{/if}
 
-{#if loading}
-	<p class="muted">Loading services…</p>
-{:else}
-	<table class="token-table">
+<div class="sheet">
+	<table>
 		<thead>
-			<tr><th>Service</th><th>State</th><th>Boot</th><th></th></tr>
+			<tr><th>Service</th><th class="state-col">State</th><th class="wide-only boot">Starts at boot</th><th class="wide-only act"></th></tr>
 		</thead>
 		<tbody>
 			{#each visible as u (u.name)}
+				{@const state = serviceState(u)}
+				{@const busy = pending.has(u.name)}
 				<tr>
 					<td>
-						<span class="uname">{u.name.replace(/\.service$/, '')}</span>
-						{#if u.description}<span class="desc">{u.description}</span>{/if}
+						<span class="title cut" title={u.name}>{u.name.replace(/\.service$/, '')}</span>
+						{#if u.description}<span class="sub cut" title={u.description}>{u.description}</span>{/if}
+						<div class="narrow-only">{@render actions(u, busy)}</div>
 					</td>
-					<td><span class="badge-pill {stateClass(u)}">{u.active} · {u.sub}</span></td>
-					<td class="muted">{u.enabled || '—'}</td>
-					<td class="actions">
-						{#if can('server.logs')}
-							<button class="btn subtle" onclick={() => (logsFor = u.name)}>Logs</button>
-						{/if}
-						{#if can('services.control')}
-							{#if u.active === 'active'}
-								<button class="btn subtle" disabled={pending.has(u.name)} onclick={() => request(u.name, 'restart')}>Restart</button>
-								<button class="btn subtle" disabled={pending.has(u.name)} onclick={() => request(u.name, 'stop')}>Stop</button>
-							{:else}
-								<button class="btn subtle" disabled={pending.has(u.name)} onclick={() => request(u.name, 'start')}>Start</button>
-							{/if}
-							{#if u.enabled === 'enabled'}
-								<button class="btn subtle" disabled={pending.has(u.name)} onclick={() => request(u.name, 'disable')}>Disable</button>
-							{:else if u.enabled === 'disabled'}
-								<button class="btn subtle" disabled={pending.has(u.name)} onclick={() => request(u.name, 'enable')}>Enable</button>
-							{/if}
-						{/if}
-					</td>
+					<td><span class="state" title={`${u.active} (${u.sub})`}><span class="status-dot {state.dot}"></span> {state.label}</span></td>
+					<td class="wide-only muted">{@render boot(u, busy)}</td>
+					<td class="wide-only">{@render actions(u, busy)}</td>
 				</tr>
 			{:else}
-				<tr><td colspan="4" class="muted">No services match.</td></tr>
+				<tr><td colspan={columns} class="none">{loading ? 'Loading…' : 'No services match.'}</td></tr>
 			{/each}
 		</tbody>
 	</table>
-{/if}
+</div>
+
+{#snippet boot(u, busy)}
+	{#if can('services.control') && (u.enabled === 'enabled' || u.enabled === 'disabled')}
+		<button
+			class="switch"
+			role="switch"
+			aria-checked={u.enabled === 'enabled'}
+			aria-label={`Start ${u.name} at boot`}
+			disabled={busy}
+			onclick={() => request(u.name, u.enabled === 'enabled' ? 'disable' : 'enable')}
+		><span></span></button>
+	{:else}
+		{{ enabled: 'Yes', disabled: 'No' }[u.enabled] ?? (u.enabled || '—')}
+	{/if}
+{/snippet}
+
+{#snippet actions(u, busy)}
+	<div class="row-actions">
+		{#if can('services.control')}
+			<span class="narrow-only at-boot muted">At boot {@render boot(u, busy)}</span>
+			{#if u.active === 'active'}
+				<button class="btn subtle small" disabled={busy} onclick={() => request(u.name, 'restart')}>Restart</button>
+				<button class="btn subtle small" disabled={busy} onclick={() => request(u.name, 'stop')}>Stop</button>
+			{:else}
+				<button class="btn subtle small" disabled={busy} onclick={() => request(u.name, 'start')}>Start</button>
+			{/if}
+		{/if}
+		{#if can('server.logs')}
+			<button class="btn subtle small" onclick={() => (logsFor = u.name)}>Logs</button>
+		{/if}
+	</div>
+{/snippet}
 
 {#if logsFor}
 	<div class="modal-backdrop" role="presentation" onclick={() => (logsFor = null)}>
-		<div class="modal wide panel" role="dialog" aria-modal="true" tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === 'Escape' && (logsFor = null)}>
+		<div class="modal wide panel" role="dialog" aria-modal="true" aria-label={`Logs for ${logsFor}`} tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === 'Escape' && (logsFor = null)}>
 			<div class="modal-head">
 				<h3><Icon name="Document" size={16} /> {logsFor}</h3>
 				<button class="btn subtle" onclick={() => (logsFor = null)}>Close</button>
@@ -147,8 +167,8 @@
 
 {#if confirming}
 	<div class="modal-backdrop" role="presentation" onclick={() => (confirming = null)}>
-		<div class="modal panel" role="dialog" aria-modal="true" tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === 'Escape' && (confirming = null)}>
-			<h3>{confirming.action === 'stop' ? 'Stop' : 'Disable'} {confirming.name}?</h3>
+		<div class="modal panel" role="dialog" aria-modal="true" aria-labelledby="service-title" tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === 'Escape' && (confirming = null)}>
+			<h3 id="service-title">{confirming.action === 'stop' ? 'Stop' : 'Disable'} {confirming.name}?</h3>
 			<p class="muted">
 				{confirming.action === 'stop'
 					? 'Anything depending on this service will stop working until it is started again.'
@@ -165,112 +185,55 @@
 {/if}
 
 <style>
-	.summary {
-		display: flex;
-		gap: 8px;
-		flex-wrap: wrap;
-		margin-bottom: 12px;
+	.state-col {
+		width: 120px;
 	}
-	.chip {
-		display: inline-flex;
-		align-items: center;
-		gap: 7px;
-		padding: 8px 12px;
-		border-radius: 12px;
-		border: 1px solid var(--border);
-		background: var(--sur2);
-		color: var(--muted-strong);
-		font-size: 12px;
+	.boot {
+		width: 130px;
 	}
-	.chip.on {
-		border-color: var(--accent);
-		color: var(--text);
+	.act {
+		width: 230px;
 	}
-	.chip b {
-		font-family: var(--font-number);
-		color: var(--text);
+	.switch {
+		width: 34px;
+		height: 20px;
+		padding: 2px;
+		border: 0;
+		border-radius: 10px;
+		background: var(--border2);
+		vertical-align: middle;
+		transition: background 0.15s ease;
 	}
-	.toolbar {
-		display: flex;
-		gap: 8px;
-		align-items: center;
-		margin-bottom: 12px;
-		flex-wrap: wrap;
-	}
-	.toolbar input {
-		flex: 1;
-		min-width: 220px;
-	}
-	.toolbar .btn {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-	}
-	.count {
-		font-size: 11px;
-	}
-	.muted {
-		color: var(--muted);
-	}
-	.error {
-		color: var(--danger);
-	}
-	.flash {
-		color: var(--success);
-	}
-	.uname {
+	.switch span {
 		display: block;
-		font-weight: 500;
+		width: 16px;
+		height: 16px;
+		border-radius: 50%;
+		background: var(--muted-strong);
+		transition: translate 0.15s ease;
 	}
-	.desc {
-		display: block;
-		color: var(--muted);
-		font-size: 11px;
+	.switch[aria-checked='true'] {
+		background: var(--success);
 	}
-	.actions {
-		display: flex;
-		gap: 6px;
-		justify-content: flex-end;
-		flex-wrap: wrap;
+	.switch[aria-checked='true'] span {
+		translate: 14px 0;
+		background: #fff;
 	}
-	.actions .btn {
-		padding: 6px 10px;
-		font-size: 11px;
+	.switch:disabled {
+		opacity: 0.5;
 	}
-	.modal-backdrop {
-		position: fixed;
-		inset: 0;
-		background: rgba(0, 0, 0, 0.55);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		z-index: 50;
-		padding: 24px;
-	}
-	.modal {
-		max-width: 420px;
-		width: 100%;
-		box-shadow: var(--card-shadow);
-	}
-	.modal.wide {
-		max-width: 1000px;
-	}
-	.modal h3 {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		margin: 0 0 8px;
-	}
-	.modal-head {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		margin-bottom: 10px;
-	}
-	.modal-actions {
-		display: flex;
-		justify-content: flex-end;
-		gap: 8px;
-		margin-top: 16px;
+	@media (max-width: 720px) {
+		.at-boot {
+			margin-right: 6px;
+			font-size: 12px;
+		}
+		.state-col {
+			width: 100px;
+		}
+		td .row-actions {
+			justify-content: flex-start;
+			align-items: center;
+			margin-top: 9px;
+		}
 	}
 </style>

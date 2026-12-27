@@ -3,19 +3,14 @@
 	import { api } from '../api.js';
 	import Icon from '../Icon.svelte';
 
-	const presets = [
-		{ name: 'Go tests', icon: 'Code', dir: '/home/Services/ServerDash/server', command: 'go test ./...' },
-		{ name: 'Go plugins', icon: 'Stack', dir: '/home/Services/ServerDash/server', command: 'go test ./internal/plugins/...' },
-		{ name: 'npm test', icon: 'Code', dir: '/home/Services/ServerDash/web', command: 'npm test' },
-		{ name: 'npm build', icon: 'Code', dir: '/home/Services/ServerDash/web', command: 'npm run build' },
-		{ name: 'Shell syntax', icon: 'Script', dir: '/home/Services/ServerDash', command: 'bash -n install.sh && bash -n fix.sh' },
-		{ name: 'Plugin scripts', icon: 'Stack', dir: '/home/Services/ServerDash', command: 'for f in plugins/*/main.sh; do sh -n "$f" || exit 1; done' }
-	];
+	const presets = ['go test ./...', 'npm test', 'npm run build', 'make test', 'pytest', 'cargo test'];
+	// The project folder, remembered by this browser.
+	const dirKey = 'serverdash-test-dir';
 
 	let scripts = $state([]);
 	let name = $state('');
 	let command = $state('');
-	let dir = $state('/home/Services/ServerDash');
+	let dir = $state(localStorage.getItem(dirKey) ?? '');
 	let result = $state(null);
 	let running = $state(false);
 	let error = $state('');
@@ -28,15 +23,15 @@
 		}
 	});
 
-	function choosePreset(preset) {
-		name = preset.name;
-		command = preset.command;
-		dir = preset.dir;
-		result = null;
+	function submit(e) {
+		e.preventDefault();
+		run({ name: name.trim() || command.trim().split('\n')[0], command, dir: dir.trim() });
 	}
 
 	async function run(test) {
 		running = true;
+		result = null;
+		if (test.dir !== undefined) localStorage.setItem(dirKey, test.dir);
 		error = '';
 		try {
 			result = await api.runTest(test);
@@ -48,137 +43,135 @@
 	}
 </script>
 
-{#if error}<p class="error">{error}</p>{/if}
+{#if error}<p class="error" role="alert">{error}</p>{/if}
 
-<div class="panel">
-	<div class="panel-title"><span><Icon name="Code" size={16} /> Presets</span><span class="muted">Change the working directory if your checkout lives elsewhere</span></div>
-	<div class="preset-grid">
-		{#each presets as preset (preset.name)}
-			<button class="preset" onclick={() => choosePreset(preset)}>
-				<Icon name={preset.icon} size={16} />
-				<b>{preset.name}</b>
-				<code>{preset.command}</code>
-			</button>
-		{/each}
+<div class="columns">
+	<div class="stack">
+		<form class="panel" onsubmit={submit}>
+			<label>
+				Command
+				<textarea class="mono" rows="3" bind:value={command} placeholder="npm test" spellcheck="false" required></textarea>
+			</label>
+			<div class="presets">
+				{#each presets as p (p)}<button class="btn subtle small mono" type="button" onclick={() => (command = p)}>{p}</button>{/each}
+			</div>
+			<label>
+				Folder to run it in
+				<input class="mono" bind:value={dir} placeholder="/path/to/your/project" spellcheck="false" />
+			</label>
+			<label>
+				Name <input bind:value={name} placeholder="Optional" />
+			</label>
+			<button class="btn primary" type="submit" disabled={running || !command.trim()}><Icon name="Play" size={13} /> {running ? 'Running…' : 'Run'}</button>
+		</form>
+
+		{#if scripts.length}
+			<div class="panel">
+				<h4>Saved scripts</h4>
+				<p class="muted">These runs are kept in the script's history.</p>
+				{#each scripts as script (script.id)}
+					<div class="saved">
+						<span class="cut" title={script.name}>{script.name}</span>
+						<button class="btn subtle small" disabled={running} onclick={() => run({ scriptId: script.id, name: script.name })}><Icon name="Play" size={12} /> Run</button>
+					</div>
+				{/each}
+			</div>
+		{/if}
+	</div>
+
+	<div class="panel result" aria-live="polite">
+		{#if result}
+			<header>
+				<span class="state"><span class="status-dot {result.ok ? 'good' : 'critical'}"></span> <b>{result.ok ? 'Passed' : 'Failed'}</b> <span class="muted cut">{result.name}</span></span>
+				<span class="muted">Exit code {result.exitCode}, {(result.durationMs / 1000).toFixed(1)} s</span>
+			</header>
+			<pre>{result.output || '(no output)'}</pre>
+		{:else}
+			<div class="waiting muted"><Icon name={running ? 'Hourglass' : 'Beaker'} size={26} /> {running ? 'Running…' : 'The output shows up here.'}</div>
+		{/if}
 	</div>
 </div>
-
-<div class="panel run-panel">
-	<div class="panel-title"><span><Icon name="Play" size={16} /> Custom test</span></div>
-	<div class="field"><label for="test-name">Name</label><input id="test-name" bind:value={name} placeholder="Smoke test" /></div>
-	<div class="field"><label for="test-command">Command</label><textarea id="test-command" rows="4" bind:value={command} placeholder="go test ./..."></textarea></div>
-	<div class="field"><label for="test-dir">Working directory</label><input id="test-dir" bind:value={dir} placeholder="/home/Services/ServerDash" /></div>
-	<button class="btn primary" disabled={running || !command.trim()} onclick={() => run({ name: name || 'Custom test', command, dir })}>
-		<Icon name="Play" size={14} /> {running ? 'Running…' : 'Run test'}
-	</button>
-</div>
-
-{#if scripts.length}
-	<div class="panel">
-		<div class="panel-title"><span><Icon name="Script" size={16} /> Saved scripts</span><span class="muted">Runs are recorded in script history</span></div>
-		<div class="saved-list">
-			{#each scripts as script (script.id)}
-				<div class="saved-row">
-					<div><b>{script.name}</b>{#if script.schedule}<span class="muted"> · {script.schedule}</span>{/if}</div>
-					<button class="btn subtle" disabled={running} onclick={() => run({ scriptId: script.id, name: script.name })}><Icon name="Play" size={14} /> Run</button>
-				</div>
-			{/each}
-		</div>
-	</div>
-{/if}
-
-{#if result}
-	<div class="panel result-panel">
-		<div class="panel-title">
-			<span class:good={result.ok} class:bad={!result.ok}><Icon name={result.ok ? 'Shield' : 'Warning'} size={16} /> {result.name || 'Test'}</span>
-			<span class="muted">exit {result.exitCode} · {result.durationMs} ms{result.recorded ? ' · saved to history' : ''}</span>
-		</div>
-		<pre>{result.output || '(no output)'}</pre>
-	</div>
-{/if}
 
 <style>
-	.panel {
-		margin-bottom: 14px;
-	}
-	.panel-title {
-		display: flex;
-		justify-content: space-between;
-		gap: 10px;
-		align-items: center;
-	}
-	.panel-title > span:first-child {
-		display: inline-flex;
-		align-items: center;
-		gap: 7px;
-	}
-	.preset-grid {
+	.columns {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-		gap: 10px;
-		margin-top: 12px;
-	}
-	.preset {
-		display: grid;
-		grid-template-columns: 20px 1fr;
-		gap: 4px 8px;
-		align-items: center;
-		text-align: left;
-		padding: 10px;
-	}
-	.preset code {
-		grid-column: 2;
-		font-size: 10px;
-		color: var(--muted);
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-	.field {
-		display: grid;
-		grid-template-columns: 130px 1fr;
-		gap: 10px;
+		grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
+		gap: 16px;
 		align-items: start;
-		margin: 10px 0;
 	}
-	.field label {
-		padding-top: 9px;
+	.stack,
+	form {
+		display: grid;
+		gap: 14px;
+	}
+	label {
+		display: grid;
+		gap: 6px;
 		font-size: 12px;
 		color: var(--muted);
 	}
-	textarea,
-	input {
-		width: 100%;
+	textarea {
+		resize: vertical;
 	}
-	.saved-row {
+	.presets {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin-top: -4px;
+	}
+	h4 {
+		margin: 0;
+		font-family: var(--font-sans);
+		font-size: 14px;
+	}
+	h4 + p {
+		margin: 4px 0 10px;
+		font-size: 12px;
+	}
+	.saved {
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
 		gap: 10px;
 		padding: 8px 0;
-		border-bottom: 1px solid var(--border);
+		border-top: 1px solid var(--border);
 	}
-	.saved-row:last-child {
-		border-bottom: none;
+	.result {
+		min-height: 320px;
 	}
-	.result-panel pre {
-		max-height: 52vh;
+	.result header {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 6px 14px;
+		margin-bottom: 12px;
+	}
+	pre {
+		max-height: 62vh;
+		margin: 0;
 		overflow: auto;
+		padding: 12px 14px;
+		border-radius: 8px;
+		background: var(--bg);
 		white-space: pre-wrap;
-		word-break: break-word;
-		font-family: var(--font-mono);
+		overflow-wrap: anywhere;
 		font-size: 12px;
+		line-height: 1.5;
 	}
-	.good {
-		color: var(--success);
+	.waiting {
+		display: grid;
+		place-items: center;
+		align-content: center;
+		gap: 12px;
+		min-height: 280px;
 	}
-	.bad {
-		color: var(--danger);
-	}
-	.error {
-		color: var(--danger);
-	}
-	.muted {
-		color: var(--muted);
+	@media (max-width: 1100px) {
+		.columns {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.result,
+		.waiting {
+			min-height: 160px;
+		}
 	}
 </style>

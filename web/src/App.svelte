@@ -306,7 +306,7 @@
 		</div>
 	</header>
 
-	<main class:wide={page === 'dashboard'}>
+	<main class:wide={page === 'dashboard' || page === 'tools'}>
 		{#if targetNode}
 			<div class="remote-banner">
 				<Icon name="Connect" size={15} />
@@ -338,7 +338,7 @@
 				<ContainerList {containers} onaction={refresh} />
 			{/if}
 		{:else if page === 'tools'}
-			<ToolsView {host} refreshSeconds={branding.refreshSeconds || 5} />
+			<ToolsView {host} {snapshot} refreshSeconds={branding.refreshSeconds || 5} />
 		{:else if page === 'cluster'}
 			<ClusterView
 				{cluster}

@@ -1,0 +1,145 @@
+/* Shared by every tool. All of it sits under .tools, so nothing leaks. */
+.tools {
+	/* The usual muted color is too dim for whole tables of text. */
+	--muted: color-mix(in srgb, var(--muted-strong) 66%, var(--bg));
+	min-width: 0;
+}
+.tools .muted { color: var(--muted); }
+.tools .error,
+.tools .flash {
+	margin: 0 0 14px;
+	padding: 10px 14px;
+	border-radius: 10px;
+	font-size: 13px;
+}
+.tools .error { background: var(--danger-soft); color: var(--danger); }
+.tools .flash { background: var(--success-soft); color: var(--success); }
+
+.tools .btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	border-radius: 9px;
+	padding: 8px 12px;
+	font-size: 12px;
+	white-space: nowrap;
+	text-decoration: none;
+}
+.tools .btn.subtle { color: var(--muted-strong); }
+.tools .btn.small { padding: 5px 9px; }
+.tools .btn.icon-only { padding: 8px; }
+.tools :is(button, a, canvas):focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+.tools :is(input:not([type='checkbox']), select, textarea) {
+	padding: 9px 12px;
+	border-radius: 10px;
+	min-width: 0;
+}
+
+.tools .toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin-bottom: 14px;
+}
+.tools .toolbar > .grow { flex: 1 1 220px; }
+.tools .count { font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* A search box with its icon inside. */
+.tools .search { position: relative; display: flex; }
+.tools .search input { flex: 1; padding-left: 36px; }
+.tools .search > .icon { position: absolute; left: 12px; top: 50%; translate: 0 -50%; color: var(--muted); pointer-events: none; }
+
+/* A row of choices where one is on. */
+.tools .choices {
+	display: inline-flex;
+	flex-wrap: wrap;
+	gap: 2px;
+	padding: 3px;
+	border: 1px solid var(--border);
+	border-radius: 11px;
+	background: var(--sur2);
+}
+.tools .choices button {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 6px 11px;
+	border: 0;
+	border-radius: 8px;
+	background: none;
+	color: var(--muted);
+	font-size: 12px;
+}
+.tools .choices button:hover { color: var(--text); }
+.tools .choices button[aria-pressed='true'] { background: var(--border2); color: var(--text); }
+.tools .choices b { font-variant-numeric: tabular-nums; }
+
+/* Tables fit their panel: long text is cut short, never the page widened. */
+.tools .sheet {
+	border: 1px solid var(--border);
+	border-radius: 14px;
+	background: var(--surface);
+	overflow: hidden;
+}
+.tools .sheet table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; }
+.tools .sheet th {
+	padding: 10px 14px;
+	border-bottom: 1px solid var(--border);
+	background: var(--sur2);
+	color: var(--muted);
+	font-size: 12px;
+	font-weight: 500;
+	text-align: left;
+}
+.tools .sheet td {
+	padding: 10px 14px;
+	border-top: 1px solid var(--border);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	vertical-align: middle;
+}
+.tools .sheet tbody tr:first-child td { border-top: 0; }
+.tools .sheet tbody tr:hover > td { background: var(--sur2); }
+.tools .sheet .num { text-align: right; font-variant-numeric: tabular-nums; }
+.tools .sheet .none { padding: 34px 14px; text-align: center; color: var(--muted); }
+.tools .title { display: block; font-weight: 500; }
+.tools .sub { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
+.tools .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tools .mono { font-family: var(--font-mono); font-size: 12px; }
+.tools .row-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.tools .state { display: inline-flex; align-items: center; gap: 8px; }
+.tools .state .status-dot { flex: none; }
+
+.tools .note { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 14px; }
+.tools .note p { margin: 4px 0 0; line-height: 1.5; }
+
+.tools .modal-backdrop {
+	position: fixed;
+	inset: 0;
+	z-index: 60;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 20px;
+	background: rgba(0, 0, 0, 0.6);
+}
+.tools .modal { width: 100%; max-width: 440px; max-height: 90vh; overflow: auto; box-shadow: var(--card-shadow); }
+.tools .modal.wide { max-width: 1000px; }
+.tools .modal h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 16px; overflow-wrap: anywhere; }
+.tools .modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.tools .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+
+@media (max-width: 720px) {
+	.tools .wide-only { display: none; }
+	.tools .sheet :is(th, td) { padding: 10px 11px; }
+	/* Comfortable to tap. */
+	.tools .btn { min-height: 38px; }
+}
+@media (min-width: 721px) {
+	.tools .narrow-only { display: none; }
+}

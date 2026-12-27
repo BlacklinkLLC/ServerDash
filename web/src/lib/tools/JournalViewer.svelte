@@ -68,30 +68,25 @@
 </script>
 
 <form class="toolbar" onsubmit={onSearch}>
-	<input placeholder="Search messages (regex)…" bind:value={grep} />
-	<select bind:value={priority}>
+	<label class="search grow"><Icon name="Search" size={14} /><input aria-label="Search messages" placeholder="Search messages, then press Enter" title="Regular expressions work too" bind:value={grep} /></label>
+	<select aria-label="Level" bind:value={priority}>
 		{#each priorities as p (p.v)}<option value={p.v}>{p.label}</option>{/each}
 	</select>
-	<select bind:value={lines}>
-		<option value={100}>Last 100</option>
-		<option value={300}>Last 300</option>
-		<option value={1000}>Last 1000</option>
-		<option value={2000}>Last 2000</option>
+	<select aria-label="How many" bind:value={lines}>
+		{#each [100, 300, 1000, 2000] as n (n)}<option value={n}>Last {n}</option>{/each}
 	</select>
-	<label class="follow"><input type="checkbox" bind:checked={follow} /> Live</label>
-	<button class="btn subtle" type="submit"><Icon name="Search" size={13} /> Search</button>
+	<button class="btn subtle" type="button" aria-pressed={follow} onclick={() => (follow = !follow)}><Icon name={follow ? 'Pause' : 'Play'} size={13} /> {follow ? 'Pause' : 'Follow'}</button>
 	<button class="btn subtle" type="button" onclick={download} disabled={!entries.length}><Icon name="Download" size={13} /> Save</button>
 </form>
 
-{#if error}<p class="error">{error}</p>{/if}
+{#if error}<p class="error" role="alert">{error}</p>{/if}
 
-<div class="log" bind:this={box}>
+<div class="log" class:one={unit} bind:this={box}>
 	{#each entries as e, i (i)}
 		<div class="line p{e.priority}">
 			<span class="t">{time(e.time)}</span>
-			{#if !unit}<span class="u">{e.unit}</span>{/if}
-			<span class="lvl">{levelName[e.priority] ?? e.priority}</span>
-			<span class="m">{e.message}</span>
+			{#if !unit}<span class="u" title={e.unit}>{e.unit}</span>{/if}
+			<span class="m">{#if e.priority <= 4}<span class="lvl">{levelName[e.priority]}</span>{/if}{e.message}</span>
 		</div>
 	{:else}
 		<div class="empty">{loading ? 'Loading…' : 'No log entries match.'}</div>
@@ -99,90 +94,84 @@
 </div>
 
 <style>
-	.toolbar {
-		display: flex;
-		gap: 8px;
-		align-items: center;
-		margin-bottom: 10px;
-		flex-wrap: wrap;
-	}
-	.toolbar input:not([type='checkbox']) {
-		flex: 1;
-		min-width: 200px;
-	}
-	.toolbar .btn {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-	}
-	.follow {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		font-size: 12px;
-	}
-	.error {
-		color: var(--danger);
-	}
 	.log {
-		height: 60vh;
+		height: max(360px, calc(100vh - 290px));
 		overflow: auto;
-		background: var(--bg);
-		border: 1px solid var(--border);
-		border-radius: 12px;
 		padding: 8px 0;
+		border: 1px solid var(--border);
+		border-radius: 14px;
+		background: var(--surface);
 		font-family: var(--font-mono);
-		font-size: 11.5px;
-		line-height: 1.55;
+		font-size: 12px;
+		line-height: 1.6;
+	}
+	.log.one {
+		height: 60vh;
 	}
 	.line {
-		display: flex;
-		gap: 10px;
-		padding: 1px 12px;
-		white-space: pre-wrap;
-		word-break: break-word;
+		display: grid;
+		grid-template-columns: 158px 170px minmax(0, 1fr);
+		gap: 14px;
+		padding: 2px 14px;
+		border-left: 3px solid transparent;
+	}
+	.one .line {
+		grid-template-columns: 158px minmax(0, 1fr);
 	}
 	.line:hover {
 		background: var(--sur2);
 	}
 	.t {
 		color: var(--muted);
-		flex-shrink: 0;
+		white-space: nowrap;
 	}
 	.u {
 		color: var(--blue);
-		flex-shrink: 0;
-		max-width: 200px;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
+	.m {
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
 	.lvl {
-		flex-shrink: 0;
-		width: 46px;
-		color: var(--muted);
-		text-transform: uppercase;
-		font-size: 10px;
-		padding-top: 1px;
+		margin-right: 8px;
+		font-weight: 600;
 	}
-	.p0 .lvl,
-	.p1 .lvl,
-	.p2 .lvl,
-	.p3 .lvl {
+	.p0,
+	.p1,
+	.p2,
+	.p3 {
+		border-left-color: var(--danger);
+	}
+	:is(.p0, .p1, .p2, .p3) .m {
 		color: var(--danger);
 	}
-	.p0 .m,
-	.p1 .m,
-	.p2 .m,
-	.p3 .m {
-		color: var(--danger);
+	.p4 {
+		border-left-color: var(--warning);
 	}
 	.p4 .lvl {
 		color: var(--warning);
 	}
 	.empty {
-		padding: 20px;
+		padding: 34px;
 		text-align: center;
 		color: var(--muted);
+	}
+	@media (max-width: 720px) {
+		.line,
+		.one .line {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 0 10px;
+			padding: 6px 12px;
+		}
+		.u {
+			flex: 1;
+		}
+		.m {
+			flex-basis: 100%;
+		}
 	}
 </style>

@@ -4,7 +4,8 @@
 	import { FitAddon } from '@xterm/addon-fit';
 	import '@xterm/xterm/css/xterm.css';
 
-	let { title, socketUrl, onclose } = $props();
+	// inline: part of the page, instead of a window over it.
+	let { title, socketUrl, onclose, inline = false } = $props();
 
 	let container;
 	let term;
@@ -70,23 +71,35 @@
 	});
 </script>
 
-<div
-	class="overlay"
-	role="button"
-	tabindex="0"
-	onclick={onclose}
-	onkeydown={(e) => e.key === 'Escape' && onclose()}
->
-	<div class="panel" role="dialog" aria-modal="true" aria-label={`Terminal: ${title}`} tabindex="-1" onclick={(e) => e.stopPropagation()}>
-		<header>
-			<h3>{title}</h3>
-			<button onclick={onclose} aria-label="Close">✕</button>
-		</header>
-		<div class="term" bind:this={container}></div>
+{#if inline}
+	<div class="inline"><div class="term" role="region" aria-label={title} bind:this={container}></div></div>
+{:else}
+	<div
+		class="overlay"
+		role="button"
+		tabindex="0"
+		onclick={onclose}
+		onkeydown={(e) => e.key === 'Escape' && onclose()}
+	>
+		<div class="panel" role="dialog" aria-modal="true" aria-label={`Terminal: ${title}`} tabindex="-1" onclick={(e) => e.stopPropagation()}>
+			<header>
+				<h3>{title}</h3>
+				<button onclick={onclose} aria-label="Close">✕</button>
+			</header>
+			<div class="term" bind:this={container}></div>
+		</div>
 	</div>
-</div>
+{/if}
 
 <style>
+	.inline {
+		display: flex;
+		height: max(380px, calc(100vh - 250px));
+		background: #0f0f1a;
+		border: 1px solid var(--border);
+		border-radius: 14px;
+		overflow: hidden;
+	}
 	.overlay {
 		position: fixed;
 		inset: 0;
@@ -130,6 +143,7 @@
 	}
 	.term {
 		flex: 1;
+		min-width: 0;
 		padding: 10px;
 		overflow: hidden;
 	}

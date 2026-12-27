@@ -1,6 +1,7 @@
 <script>
 	import { onDestroy, onMount } from 'svelte';
 	import { api } from '../api.js';
+	import Icon from '../Icon.svelte';
 
 	let input = $state('');
 	let current = $state('');
@@ -59,6 +60,9 @@
 		}
 	}
 
+	// Playwright's errors come with a call log and terminal color codes.
+	const plain = (text) => text.split('\n')[0].replace(/^Error: (page\.\w+: )?/, '').replace(/\x1b\[\d+m/g, '');
+
 	function sendChromium(message) {
 		if (!socket || socket.readyState !== WebSocket.OPEN) return false;
 		socket.send(JSON.stringify(message));
@@ -83,15 +87,11 @@
 		if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) return;
 		try {
 			socket = new WebSocket(api.chromiumSocketUrl());
-			socket.onopen = () => {
-				connected = true;
-			};
 			socket.onmessage = (event) => {
 				try {
 					const message = JSON.parse(event.data);
 					if (message.type === 'ready') {
 						connected = true;
-						sendChromium({ type: 'resize', width: 1280, height: 800 });
 						if (current) sendChromium({ type: 'navigate', url: current });
 					} else if (message.type === 'frame') {
 						frame = message.data;
@@ -104,7 +104,8 @@
 						input = message.url;
 						loading = false;
 					} else if (message.type === 'error') {
-						error = message.message;
+						error = plain(message.message);
+						loading = false;
 					} else if (message.type === 'closed') {
 						connected = false;
 					}
@@ -134,7 +135,8 @@
 			loading = true;
 			if (mode === 'chromium') {
 				connectChromium();
-				sendChromium({ type: 'navigate', url });
+				// Until the browser is ready, the 'ready' message opens it.
+				if (connected) sendChromium({ type: 'navigate', url });
 				return;
 			}
 			const next = history.slice(0, index + 1);
@@ -279,31 +281,22 @@
 
 <section class="browser">
 	<div class="toolbar">
-		<button class="btn subtle" disabled={mode === 'proxy' && index <= 0} onclick={back}>Back</button>
-		<button class="btn subtle" disabled={mode === 'proxy' && (index < 0 || index >= history.length - 1)} onclick={forward}>Forward</button>
-		<input
-			bind:value={input}
-			onkeydown={(e) => e.key === 'Enter' && navigate()}
-			placeholder="https://example.com or 192.168.1.1"
-			spellcheck="false"
-		/>
-		<button class="btn primary" onclick={() => navigate()}>Go</button>
-		<button class="btn subtle" disabled={!current} onclick={reload}>Reload</button>
-		<button class="btn subtle" disabled={!current} onclick={openTab}>Open tab</button>
-		<button class="btn subtle" disabled={!current} onclick={fullscreen}>Fullscreen</button>
+		<button class="btn subtle icon-only" title="Back" aria-label="Back" disabled={mode === 'proxy' ? index <= 0 : !current} onclick={back}><Icon name="ArrowLeft" size={14} /></button>
+		<button class="btn subtle icon-only" title="Forward" aria-label="Forward" disabled={mode === 'proxy' ? index < 0 || index >= history.length - 1 : !current} onclick={forward}><Icon name="ArrowRight" size={14} /></button>
+		<button class="btn subtle icon-only" title="Reload" aria-label="Reload" disabled={!current} onclick={reload}><Icon name="Refresh" size={14} /></button>
+		<form class="grow" onsubmit={(e) => { e.preventDefault(); navigate(); }}>
+			<input aria-label="Address" bind:value={input} placeholder="https://example.com or 192.168.1.1" spellcheck="false" />
+			<button class="btn primary" type="submit">Go</button>
+		</form>
+		<button class="btn subtle icon-only" title="Fullscreen" aria-label="Fullscreen" disabled={!current} onclick={fullscreen}><Icon name="Maximize" size={14} /></button>
+		<button class="btn subtle icon-only" title="Open in a tab of your own browser" aria-label="Open in a tab of your own browser" disabled={!current} onclick={openTab}><Icon name="ExternalLink" size={14} /></button>
 		<button class="btn subtle" onclick={clearCookies}>Clear cookies</button>
 		<!-- Proxy mode is switched off: see the note by /api/browser/chromium in api.go. -->
 	</div>
 
-	<div class="quick">
-		<span class="badge">{mode === 'chromium' ? (connected ? 'Chromium' : 'Connecting') : 'Proxy'}</span>
-		<span class="muted">Quick:</span>
-		<button class="btn subtle" onclick={() => navigate('https://example.com')}>example.com</button>
-		<button class="btn subtle" onclick={() => navigate('http://localhost')}>localhost</button>
-		{#if embedSrc && mode === 'proxy'}
-			<button class="btn subtle" onclick={toggleProxy}>{forceProxy ? 'Use embed' : 'Use proxy'}</button>
-		{/if}
-	</div>
+	{#if embedSrc && mode === 'proxy'}
+		<button class="btn subtle" onclick={toggleProxy}>{forceProxy ? 'Use embed' : 'Use proxy'}</button>
+	{/if}
 
 	{#if error}
 		<p class="error">{error}</p>
@@ -325,13 +318,18 @@
 				oncontextmenu={(e) => e.preventDefault()}
 			></canvas>
 			{#if !connected}
-				<div class="loading">Connecting to Chromium…</div>
+				<div class="cover muted">{error ? 'The browser isn\'t running.' : 'Starting the browser…'}</div>
 			{:else if loading}
 				<div class="loading">Loading {current}…</div>
 			{:else if !current}
-				<div class="empty-overlay">
-					<strong>ServerDash Chromium</strong>
-					<p>Enter a URL above to drive a real headless Chromium session on the server.</p>
+				<div class="cover">
+					<Icon name="Browser" size={30} />
+					<b>Type an address to start</b>
+					<p class="muted">The page opens on the server and is shown here, so you can reach things only the server can.</p>
+					<div class="row-actions">
+						<button class="btn subtle" onclick={() => navigate('http://localhost')}>localhost</button>
+						<button class="btn subtle" onclick={() => navigate('https://example.com')}>example.com</button>
+					</div>
 				</div>
 			{/if}
 		</div>
@@ -360,48 +358,27 @@
 </section>
 
 <style>
-	.browser {
-		margin-top: 12px;
-	}
-	.toolbar {
+
+	form {
 		display: flex;
 		gap: 8px;
-		align-items: center;
-		flex-wrap: wrap;
 	}
-	.toolbar input {
+
+	form input {
 		flex: 1;
-		min-width: 160px;
 	}
-	.quick {
-		display: flex;
-		gap: 8px;
-		align-items: center;
-		margin-top: 8px;
-		flex-wrap: wrap;
-	}
-	.muted {
-		color: var(--muted);
-		font-size: 12px;
-	}
-	.badge {
-		padding: 2px 8px;
-		border: 1px solid var(--border);
-		border-radius: 999px;
-		background: rgb(37 99 235 / 12%);
-		font-size: 11px;
-	}
-	.error {
-		color: var(--danger);
-		font-size: 12px;
-	}
+
+
+
+
+
 	.frame-wrap {
 		position: relative;
-		margin-top: 12px;
+		min-height: 260px;
 		border: 1px solid var(--border);
-		border-radius: 12px;
+		border-radius: 14px;
 		overflow: hidden;
-		background: #fff;
+		background: var(--surface);
 	}
 	canvas {
 		display: block;
@@ -428,20 +405,24 @@
 		color: #fff;
 		font-size: 13px;
 	}
-	.empty-overlay {
+	.cover {
 		position: absolute;
 		inset: 0;
 		display: grid;
 		place-content: center;
+		justify-items: center;
+		gap: 10px;
+		padding: 20px;
 		text-align: center;
-		background: rgb(255 255 255 / 92%);
-		color: #111827;
+		background: var(--surface);
 	}
-	.empty-overlay p {
-		margin: 8px auto 0;
-		max-width: 420px;
-		font-size: 13px;
+	.cover p {
+		margin: 0;
+		max-width: 400px;
+		line-height: 1.5;
 	}
+
+
 	.empty {
 		padding: 32px;
 		margin-top: 12px;

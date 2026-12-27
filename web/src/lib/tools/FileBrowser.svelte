@@ -2,8 +2,10 @@
 	import { api } from '../api.js';
 	import { formatBytes } from '../format.js';
 	import Icon from '../Icon.svelte';
+	import { crumbs } from './data.js';
 
 	let path = $state('/');
+	let draft = $state(null); // the path being typed, while editing it
 	let listing = $state(null);
 	let error = $state('');
 	let loading = $state(false);
@@ -30,6 +32,7 @@
 	function iconFor(entry) {
 		const k = kind(entry);
 		if (k === 'dir') return 'Folder';
+		if (k === 'image') return 'Picture';
 		if (k === 'video' || k === 'audio') return 'Play';
 		if (k === 'text') return 'Code';
 		return 'Document';
@@ -40,6 +43,7 @@
 		try {
 			listing = await api.files(next);
 			path = listing.path;
+			draft = null;
 			error = '';
 		} catch (e) {
 			error = e.message;
@@ -47,17 +51,7 @@
 			loading = false;
 		}
 	}
-
-	$effect(() => {
-		load(path);
-	});
-
-	function goUp() {
-		if (listing?.parent) {
-			preview = null;
-			path = listing.parent;
-		}
-	}
+	load();
 
 	async function openFile(entry) {
 		preview = entry;
@@ -71,57 +65,78 @@
 			previewText = `Could not load file: ${e.message}`;
 		}
 	}
+	// Hidden columns still count in a colspan, and would add empty ones.
+	let width = $state(innerWidth);
+	let columns = $derived(width > 720 ? 4 : 2);
 </script>
 
+<svelte:window bind:innerWidth={width} />
+
 <div class="toolbar">
-	<button class="btn subtle" onclick={goUp} disabled={!listing || listing.path === '/'}><Icon name="Home" size={14} /> Up</button>
-	<input aria-label="Path" bind:value={path} onkeydown={(e) => e.key === 'Enter' && load()} />
-	<button class="btn subtle" onclick={() => load()}><Icon name="Refresh" size={14} /> Go</button>
-	{#if loading}<span class="muted">Loading…</span>{/if}
+	<button class="btn subtle icon-only" title="Up one folder" aria-label="Up one folder" onclick={() => load(listing.parent)} disabled={!listing?.parent || listing.path === '/'}><Icon name="ArrowUp" size={14} /></button>
+	{#if draft === null}
+		<nav class="crumbs grow" aria-label="Folder">
+			{#each crumbs(path) as c, i (c.path)}
+				{#if i > 1}<span class="muted" aria-hidden="true">/</span>{/if}
+				<button onclick={() => load(c.path)}>{c.name}</button>
+			{/each}
+		</nav>
+		<button class="btn subtle" onclick={() => (draft = path)}><Icon name="Edit" size={13} /> Go to…</button>
+	{:else}
+		<form class="grow" onsubmit={(e) => { e.preventDefault(); load(draft); }}>
+			<!-- svelte-ignore a11y_autofocus -->
+			<input class="mono" aria-label="Path" bind:value={draft} autofocus spellcheck="false" onkeydown={(e) => e.key === 'Escape' && (draft = null)} />
+			<button class="btn primary" type="submit">Go</button>
+			<button class="btn subtle" type="button" onclick={() => (draft = null)}>Cancel</button>
+		</form>
+	{/if}
+	<button class="btn subtle icon-only" title="Refresh" aria-label="Refresh" disabled={loading} onclick={() => load()}><Icon name="Refresh" size={14} /></button>
 </div>
 
-{#if error}<p class="error">{error}</p>{/if}
+{#if error}<p class="error" role="alert">{error}</p>{/if}
 
 {#if listing}
-	<p class="muted crumb">{listing.path}</p>
-	<table class="token-table">
-		<thead>
-			<tr><th>Name</th><th class="num">Size</th><th>Type</th><th>Modified</th><th></th></tr>
-		</thead>
-		<tbody>
-			{#each listing.entries as entry (entry.path)}
-				<tr>
-					<td>
-						<button class="file-link" onclick={() => (entry.isDir ? (path = entry.path) : openFile(entry))}>
-							<Icon name={iconFor(entry)} size={14} /> {entry.name}
-						</button>
-					</td>
-					<td class="num muted">{entry.isDir ? '—' : formatBytes(entry.size)}</td>
-					<td class="muted">{entry.mime.split(';')[0]}</td>
-					<td class="muted">{new Date(entry.modified).toLocaleString()}</td>
-					<td class="actions">
-						{#if !entry.isDir}
-							<a class="btn subtle" href={api.fileContentUrl(entry.path, true)}><Icon name="Download" size={14} /> Download</a>
-						{/if}
-					</td>
-				</tr>
-			{:else}
-				<tr><td colspan="5" class="muted">This directory is empty.</td></tr>
-			{/each}
-		</tbody>
-	</table>
+	<div class="sheet" class:loading>
+		<table>
+			<thead>
+				<tr><th>Name</th><th class="size num">Size</th><th class="wide-only when">Changed</th><th class="wide-only get"></th></tr>
+			</thead>
+			<tbody>
+				{#each listing.entries as entry (entry.path)}
+					<tr>
+						<td>
+							<button class="entry" class:folder={entry.isDir} title={entry.name} onclick={() => (entry.isDir ? load(entry.path) : openFile(entry))}>
+								<Icon name={iconFor(entry)} size={16} /> <span class="cut">{entry.name}</span>
+							</button>
+						</td>
+						<td class="num muted">{entry.isDir ? '' : formatBytes(entry.size)}</td>
+						<td class="wide-only muted">{new Date(entry.modified).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</td>
+						<td class="wide-only">
+							{#if !entry.isDir}
+								<div class="row-actions"><a class="btn subtle small" href={api.fileContentUrl(entry.path, true)} aria-label={`Download ${entry.name}`}><Icon name="Download" size={13} /> Download</a></div>
+							{/if}
+						</td>
+					</tr>
+				{:else}
+					<tr><td colspan={columns} class="none">This folder is empty.</td></tr>
+				{/each}
+			</tbody>
+		</table>
+	</div>
+{:else if loading}
+	<p class="muted">Loading…</p>
 {/if}
 
 {#if preview}
 	{@const src = api.fileContentUrl(preview.path)}
 	<div class="modal-backdrop" role="presentation" onclick={() => (preview = null)}>
-		<div class="modal panel preview" role="dialog" aria-modal="true" tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === 'Escape' && (preview = null)}>
-			<div class="preview-head">
+		<div class="modal wide panel" aria-label={preview.name} role="dialog" aria-modal="true" tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === 'Escape' && (preview = null)}>
+			<div class="modal-head">
 				<div>
 					<h3><Icon name={iconFor(preview)} size={16} /> {preview.name}</h3>
-					<p class="muted">{preview.path} · {formatBytes(preview.size)}</p>
+					<p class="muted where">{preview.path} · {formatBytes(preview.size)}</p>
 				</div>
-				<div class="preview-actions">
+				<div class="row-actions">
 					<a class="btn subtle" href={api.fileContentUrl(preview.path, true)}><Icon name="Download" size={14} /> Download</a>
 					<button class="btn subtle" onclick={() => (preview = null)}>Close</button>
 				</div>
@@ -144,77 +159,79 @@
 {/if}
 
 <style>
-	.toolbar input {
-		flex: 1;
-		min-width: 260px;
+	.toolbar > .crumbs {
+		flex-basis: 120px;
 	}
-	.crumb {
-		font-family: var(--font-mono);
-		font-size: 11px;
-	}
-	.file-link {
-		display: inline-flex;
+	.crumbs {
+		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: 7px;
+		gap: 2px;
+		padding: 4px 6px;
+		border: 1px solid var(--border);
+		border-radius: 10px;
+		background: var(--sur2);
+	}
+	.crumbs button {
+		padding: 4px 7px;
+		border: 0;
+		border-radius: 6px;
 		background: none;
-		border: none;
+		color: var(--muted-strong);
+		font-family: var(--font-mono);
+		font-size: 12px;
+	}
+	.crumbs button:hover {
+		background: var(--border2);
+	}
+	.crumbs button:last-child {
 		color: var(--text);
-		cursor: pointer;
-		font: inherit;
-		text-align: left;
+		font-weight: 600;
 	}
-	.file-link:hover {
-		color: var(--accent);
-	}
-	.actions {
-		display: flex;
-		gap: 6px;
-		justify-content: flex-end;
-	}
-	.actions .btn {
-		padding: 5px 9px;
-		font-size: 11px;
-	}
-	.error {
-		color: var(--danger);
-	}
-	.muted {
-		color: var(--muted);
-	}
-	.modal-backdrop {
-		position: fixed;
-		inset: 0;
-		background: rgba(0, 0, 0, 0.6);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		z-index: 60;
-	}
-	.modal.preview {
-		width: min(1000px, 92vw);
-		max-height: 88vh;
-		overflow: auto;
-	}
-	.preview-head {
-		display: flex;
-		justify-content: space-between;
-		gap: 12px;
-		align-items: flex-start;
-		margin-bottom: 12px;
-	}
-	.preview-head h3 {
-		display: flex;
-		align-items: center;
-		gap: 7px;
-		margin: 0;
-	}
-	.preview-head p {
-		margin: 4px 0 0;
-		font-size: 11px;
-	}
-	.preview-actions {
+	form {
 		display: flex;
 		gap: 8px;
+	}
+	form input {
+		flex: 1;
+	}
+	.loading {
+		opacity: 0.6;
+	}
+	.size {
+		width: 100px;
+	}
+	.when {
+		width: 200px;
+	}
+	.get {
+		width: 140px;
+	}
+	.entry {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		max-width: 100%;
+		padding: 3px 0;
+		border: 0;
+		background: none;
+		color: var(--text);
+		font-size: 13px;
+		text-align: left;
+	}
+	.entry.folder {
+		font-weight: 500;
+	}
+	.entry.folder :global(.icon) {
+		color: var(--accent);
+	}
+	.entry:hover {
+		color: var(--accent);
+	}
+	.where {
+		margin: 0;
+		font-size: 12px;
+		overflow-wrap: anywhere;
 	}
 	.modal img,
 	.modal video,
@@ -222,6 +239,7 @@
 		display: block;
 		width: 100%;
 		max-height: 70vh;
+		object-fit: contain;
 		border: 1px solid var(--border);
 		border-radius: 8px;
 		background: #000;
@@ -234,15 +252,14 @@
 	}
 	.modal .text {
 		max-height: 68vh;
+		margin: 0;
 		overflow: auto;
+		padding: 12px 14px;
+		border-radius: 8px;
+		background: var(--bg);
 		white-space: pre-wrap;
-		word-break: break-word;
-		font-family: var(--font-mono);
+		overflow-wrap: anywhere;
 		font-size: 12px;
-	}
-	.note {
-		display: flex;
-		gap: 10px;
-		align-items: center;
+		line-height: 1.5;
 	}
 </style>

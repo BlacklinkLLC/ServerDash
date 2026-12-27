@@ -1,226 +1,104 @@
 <script>
-	import { onDestroy } from 'svelte';
+	import './tools/tools.css';
 	import { api } from './api.js';
-	import { formatBytes } from './format.js';
+	import { can } from './access.svelte.js';
 	import Icon from './Icon.svelte';
 	import TerminalView from './TerminalView.svelte';
+	import ProcessesPanel from './tools/ProcessesPanel.svelte';
+	import PortsPanel from './tools/PortsPanel.svelte';
+	import NetworkPanel from './tools/NetworkPanel.svelte';
 	import ServicesPanel from './tools/ServicesPanel.svelte';
 	import JournalViewer from './tools/JournalViewer.svelte';
 	import FileBrowser from './tools/FileBrowser.svelte';
 	import TestRunnerPanel from './tools/TestRunnerPanel.svelte';
 	import BrowserPanel from './tools/BrowserPanel.svelte';
-	import { can } from './access.svelte.js';
 
-	let { refreshSeconds = 5, host = null } = $props();
+	let { snapshot = null, refreshSeconds = 5, host = null } = $props();
 
-	const allTabs = [
-		{ id: 'processes', label: 'Processes', icon: 'CPU', need: 'server.processes' },
-		{ id: 'ports', label: 'Listening ports', icon: 'Connect', need: 'server.processes' },
-		{ id: 'network', label: 'Network interfaces', icon: 'Ethernet' },
-		{ id: 'services', label: 'Services', icon: 'Server', need: 'services.view' },
-		{ id: 'logs', label: 'System logs', icon: 'Document', need: 'server.logs' },
-		{ id: 'files', label: 'Files', icon: 'Folder', need: 'server.files' },
-		{ id: 'terminal', label: 'Host shell', icon: 'Terminal', need: 'server.terminal' },
-		{ id: 'tests', label: 'Tests', icon: 'Code', need: 'automation.scripts' },
-		{ id: 'browser', label: 'Browser', icon: 'Connect', need: 'server.browser' },
+	const groups = [
+		{
+			name: 'System',
+			items: [
+				{ id: 'processes', label: 'Processes', icon: 'CPU', need: 'server.processes', about: 'What is running, and what it uses.' },
+				{ id: 'services', label: 'Services', icon: 'Server', need: 'services.view', about: 'Programs that systemd runs in the background.' },
+				{ id: 'logs', label: 'System logs', icon: 'Document', need: 'server.logs', about: 'Messages from the system and its services.' },
+			],
+		},
+		{
+			name: 'Network',
+			items: [
+				{ id: 'ports', label: 'Open ports', icon: 'Connect', need: 'server.processes', about: 'Programs waiting for connections.' },
+				{ id: 'network', label: 'Interfaces', icon: 'Ethernet', about: 'Network connections and their traffic.' },
+			],
+		},
+		{
+			name: 'Access',
+			items: [
+				{ id: 'files', label: 'Files', icon: 'Folder', need: 'server.files', about: 'Look through folders, preview and download files.' },
+				{ id: 'terminal', label: 'Host shell', icon: 'Terminal', need: 'server.terminal', about: 'A terminal on the server. Leaving this page ends the session.' },
+				{ id: 'browser', label: 'Browser', icon: 'Browser', need: 'server.browser', about: 'A web browser that runs on the server, for pages only it can reach.' },
+				{ id: 'tests', label: 'Tests', icon: 'Beaker', need: 'automation.scripts', about: 'Run a command or a saved script and see if it passes.' },
+			],
+		},
 	];
-	let tabs = $derived(allTabs.filter((t) => !t.need || can(t.need)));
+	let shown = $derived(groups.map((g) => ({ ...g, items: g.items.filter((t) => !t.need || can(t.need)) })).filter((g) => g.items.length));
+	let tools = $derived(shown.flatMap((g) => g.items));
 	let chosen = $state(null);
-	// Falls back to the first tab when the chosen one isn't allowed.
-	let tab = $derived(tabs.some((t) => t.id === chosen) ? chosen : tabs[0].id);
-	let error = $state(null);
+	// Falls back to the first tool when the chosen one isn't allowed.
+	let tool = $derived(tools.find((t) => t.id === chosen) ?? tools[0]);
+	let tab = $derived(tool.id);
 
-	// --- Processes ---
-	let processes = $state([]);
-	let sortBy = $state('cpu');
-	let filter = $state('');
-	let paused = $state(false);
-	let confirming = $state(null); // { pid, name, signal }
-	let flash = $state(null);
-
-	// --- Ports / interfaces ---
-	let ports = $state([]);
-	let portFilter = $state('');
-	let interfaces = $state([]);
-
-	let filteredProcs = $derived.by(() => {
-		const q = filter.trim().toLowerCase();
-		const list = q
-			? processes.filter((p) => p.name.toLowerCase().includes(q) || p.command.toLowerCase().includes(q) || String(p.pid) === q || p.user.toLowerCase().includes(q))
-			: processes;
-		return list.slice(0, 200);
-	});
-
-	let filteredPorts = $derived.by(() => {
-		const q = portFilter.trim().toLowerCase();
-		if (!q) return ports;
-		return ports.filter((p) => String(p.port).includes(q) || (p.process ?? '').toLowerCase().includes(q) || p.address.includes(q));
-	});
-
-	async function load() {
-		try {
-			if (tab === 'processes' && !paused) processes = await api.processes(sortBy);
-			if (tab === 'ports') ports = await api.ports();
-			if (tab === 'network') interfaces = await api.interfaces();
-			error = null;
-		} catch (e) {
-			error = e.message;
-		}
-	}
-
-	let timer;
-	$effect(() => {
-		tab;
-		sortBy;
-		load();
-		clearInterval(timer);
-		timer = setInterval(load, refreshSeconds * 1000);
-		return () => clearInterval(timer);
-	});
-	onDestroy(() => clearInterval(timer));
-
-	async function sendSignal() {
-		const { pid, name, signal } = confirming;
-		confirming = null;
-		try {
-			await api.signalProcess(pid, signal);
-			flash = `Sent SIG${signal} to ${name} (${pid})`;
-			setTimeout(() => (flash = null), 4000);
-			load();
-		} catch (e) {
-			error = e.message;
-		}
-	}
-
-	function since(ms) {
-		if (!ms) return '—';
-		const s = (Date.now() - ms) / 1000;
-		if (s < 3600) return `${Math.floor(s / 60)}m`;
-		if (s < 86400) return `${Math.floor(s / 3600)}h`;
-		return `${Math.floor(s / 86400)}d`;
+	// On a phone the menu scrolls sideways, so keep the chosen tool in view.
+	function choose(e, id) {
+		chosen = id;
+		e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center' });
 	}
 </script>
 
-<section>
-	<h2><Icon name="Settings" size={20} /> Server tools</h2>
-	<nav class="tabs">
-		{#each tabs as t (t.id)}
-			<button class:active={tab === t.id} onclick={() => (chosen = t.id)}><Icon name={t.icon} size={14} /> {t.label}</button>
+<section class="tools">
+	<nav aria-label="Server tools">
+		{#each shown as g (g.name)}
+			<div class="group">
+				<span class="group-name">{g.name}</span>
+				{#each g.items as t (t.id)}
+					<button aria-current={tab === t.id ? 'page' : undefined} onclick={(e) => choose(e, t.id)}><Icon name={t.icon} size={16} /> {t.label}</button>
+				{/each}
+			</div>
 		{/each}
 	</nav>
 
-	{#if error}<p class="error">{error}</p>{/if}
-	{#if flash}<p class="flash">{flash}</p>{/if}
+	<div class="content">
+		<header>
+			<h2>{tool.label}</h2>
+			<p class="muted">{tool.about}</p>
+		</header>
 
-	{#if tab === 'processes'}
-		<div class="toolbar">
-			<input placeholder="Filter by name, command, user, or PID…" bind:value={filter} />
-			<select bind:value={sortBy}>
-				<option value="cpu">Sort by CPU</option>
-				<option value="mem">Sort by memory</option>
-			</select>
-			<button class="btn subtle" onclick={() => (paused = !paused)}>{paused ? 'Resume' : 'Pause'} live updates</button>
-			<span class="muted count">{filteredProcs.length} of {processes.length}</span>
-		</div>
-		<table class="token-table">
-			<thead>
-				<tr>
-					<th>PID</th>
-					<th>Name</th>
-					<th>User</th>
-					<th class="num">CPU</th>
-					<th class="num">Mem</th>
-					<th class="num">RSS</th>
-					<th class="num">Threads</th>
-					<th class="num">Age</th>
-					{#if can('server.signal')}<th></th>{/if}
-				</tr>
-			</thead>
-			<tbody>
-				{#each filteredProcs as p (p.pid)}
-					<tr>
-						<td class="muted">{p.pid}</td>
-						<td title={p.command}><span class="pname">{p.name}</span><span class="cmd">{p.command}</span></td>
-						<td class="muted">{p.user || '—'}</td>
-						<td class="num">{p.cpu.toFixed(1)}%</td>
-						<td class="num">{p.mem.toFixed(1)}%</td>
-						<td class="num muted">{formatBytes(p.rss)}</td>
-						<td class="num muted">{p.threads}</td>
-						<td class="num muted">{since(p.startedMs)}</td>
-						{#if can('server.signal')}
-							<td class="actions">
-								<button class="btn subtle" onclick={() => (confirming = { pid: p.pid, name: p.name, signal: 'TERM' })}>Stop</button>
-								<button class="btn danger" onclick={() => (confirming = { pid: p.pid, name: p.name, signal: 'KILL' })}>Kill</button>
-							</td>
-						{/if}
-					</tr>
-				{/each}
-			</tbody>
-		</table>
-	{:else if tab === 'ports'}
-		<div class="toolbar">
-			<input placeholder="Filter by port, address, or process…" bind:value={portFilter} />
-			<span class="muted count">{filteredPorts.length} sockets</span>
-		</div>
-		<table class="token-table">
-			<thead>
-				<tr><th>Port</th><th>Protocol</th><th>Address</th><th>Process</th><th>PID</th></tr>
-			</thead>
-			<tbody>
-				{#each filteredPorts as p (`${p.protocol}${p.address}${p.port}`)}
-					<tr>
-						<td><b>{p.port}</b></td>
-						<td><span class="badge-pill {p.protocol.startsWith('tcp') ? 'info' : 'muted'}">{p.protocol}</span></td>
-						<td class="muted">{p.address === '0.0.0.0' || p.address === '::' ? `${p.address} (all)` : p.address}</td>
-						<td>{p.process || '—'}</td>
-						<td class="muted">{p.pid || '—'}</td>
-					</tr>
-				{:else}
-					<tr><td colspan="5" class="muted">No listening sockets found.</td></tr>
-				{/each}
-			</tbody>
-		</table>
-	{:else if tab === 'network'}
-		<div class="ifaces">
-			{#each interfaces as i (i.name)}
-				<div class="panel">
-					<div class="panel-title">
-						<span><span class="status-dot {i.up ? 'good' : ''}"></span> {i.name}</span>
-						<span>{i.up ? 'Up' : 'Down'} · MTU {i.mtu}</span>
+		{#if tab === 'processes'}
+			<ProcessesPanel {snapshot} {refreshSeconds} />
+		{:else if tab === 'ports'}
+			<PortsPanel {refreshSeconds} />
+		{:else if tab === 'network'}
+			<NetworkPanel {refreshSeconds} />
+		{:else if tab === 'files'}
+			<FileBrowser />
+		{:else if tab === 'terminal'}
+			{#if host?.deployment === 'container'}
+				<div class="panel note">
+					<Icon name="Information" size={18} />
+					<div>
+						<b>Container install</b>
+						<p class="muted">
+							The host shell changes root into <code>SERVERDASH_HOST_ROOT</code>. It needs a writable host mount and CAP_SYS_CHROOT; native installs open a shell directly.
+						</p>
 					</div>
-					{#if i.mac}<div class="row"><span class="muted">MAC</span><span>{i.mac}</span></div>{/if}
-					{#each i.addresses ?? [] as a}
-						<div class="row"><span class="muted">Address</span><span>{a}</span></div>
-					{/each}
-					<div class="row"><span class="muted">Received</span><span>{formatBytes(i.rxBytes)}</span></div>
-					<div class="row"><span class="muted">Sent</span><span>{formatBytes(i.txBytes)}</span></div>
-					{#if i.rxErrors || i.txErrors}
-						<div class="row"><span class="muted">Errors</span><span class="warn">{i.rxErrors} rx · {i.txErrors} tx</span></div>
-					{/if}
 				</div>
-			{/each}
-		</div>
-	{:else if tab === 'files'}
-		<FileBrowser />
-	{:else if tab === 'terminal'}
-		{#if host?.deployment === 'container'}
-			<div class="panel note">
-				<Icon name="Information" size={18} />
-				<div>
-					<b>Container install</b>
-					<p class="muted">
-						The host shell changes root into <code>SERVERDASH_HOST_ROOT</code>. It needs a writable host mount and CAP_SYS_CHROOT; native installs open a shell directly.
-					</p>
-				</div>
-			</div>
-		{/if}
-		<TerminalView title="Host shell" socketUrl={api.hostTerminalSocketUrl()} onclose={() => (chosen = null)} />
-	{:else if tab === 'tests'}
-		<TestRunnerPanel />
-	{:else if tab === 'browser'}
-		<BrowserPanel />
-	{:else if tab === 'services' || tab === 'logs'}
-		{#if host && !host.systemd}
+			{/if}
+			<TerminalView title="Host shell" socketUrl={api.hostTerminalSocketUrl()} inline />
+		{:else if tab === 'tests'}
+			<TestRunnerPanel />
+		{:else if tab === 'browser'}
+			<BrowserPanel />
+		{:else if host && !host.systemd}
 			<div class="panel note">
 				<Icon name="Information" size={18} />
 				<div>
@@ -237,151 +115,94 @@
 		{:else}
 			<JournalViewer />
 		{/if}
-	{/if}
+	</div>
 </section>
 
-{#if confirming}
-	<div class="modal-backdrop" role="presentation" onclick={() => (confirming = null)}>
-		<div class="modal panel" role="dialog" aria-modal="true" tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === 'Escape' && (confirming = null)}>
-			<h3>{confirming.signal === 'KILL' ? 'Force kill' : 'Stop'} {confirming.name}?</h3>
-			<p class="muted">
-				Sends SIG{confirming.signal} to PID {confirming.pid}.
-				{confirming.signal === 'KILL' ? 'The process is terminated immediately and cannot clean up.' : 'The process is asked to shut down gracefully.'}
-			</p>
-			<div class="modal-actions">
-				<button class="btn subtle" onclick={() => (confirming = null)}>Cancel</button>
-				<button class="btn danger" onclick={sendSignal}>Send SIG{confirming.signal}</button>
-			</div>
-		</div>
-	</div>
-{/if}
-
 <style>
-	h2 {
+	.tools {
+		display: grid;
+		grid-template-columns: 200px minmax(0, 1fr);
+		gap: 32px;
+		align-items: start;
+	}
+	nav {
+		position: sticky;
+		top: 24px;
+		display: grid;
+		gap: 20px;
+	}
+	.group {
+		display: grid;
+		gap: 2px;
+	}
+	.group-name {
+		padding: 0 12px 6px;
+		color: var(--muted);
+		font-size: 12px;
+	}
+	nav button {
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		margin: 0 0 14px;
-		font-size: 22px;
-	}
-	.tabs {
-		display: flex;
-		gap: 18px;
-		margin-bottom: 16px;
-		border-bottom: 1px solid var(--border);
-	}
-	.tabs button {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
+		padding: 9px 12px;
+		border: 0;
+		border-radius: 10px;
 		background: none;
-		border: none;
-		border-bottom: 2px solid transparent;
-		padding: 8px 4px;
-		font-size: 12px;
-		color: var(--muted);
+		color: var(--muted-strong);
+		font-size: 13px;
+		text-align: left;
+		white-space: nowrap;
 	}
-	.tabs button.active {
-		color: var(--accent);
-		border-bottom-color: var(--accent);
+	nav button:hover {
+		background: var(--sur2);
 	}
-	.toolbar {
-		display: flex;
-		gap: 8px;
-		align-items: center;
-		margin-bottom: 12px;
-		flex-wrap: wrap;
-	}
-	.toolbar input {
-		flex: 1;
-		min-width: 220px;
-	}
-	.count {
-		font-size: 11px;
-	}
-	.muted {
-		color: var(--muted);
-	}
-	.error {
-		color: var(--danger);
-	}
-	.flash {
-		color: var(--success);
-	}
-	.num {
-		text-align: right;
-		font-variant-numeric: tabular-nums;
-	}
-	.pname {
-		display: block;
+	nav button[aria-current] {
+		background: var(--accent-soft);
+		color: var(--text);
 		font-weight: 500;
 	}
-	.cmd {
-		display: block;
-		max-width: 340px;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		color: var(--muted);
-		font-size: 11px;
+	nav button[aria-current] :global(.icon) {
+		color: var(--accent);
 	}
-	.actions {
-		display: flex;
-		gap: 6px;
-		justify-content: flex-end;
+	.content {
+		min-width: 0;
 	}
-	.actions .btn {
-		padding: 6px 10px;
-		font-size: 11px;
+	header {
+		margin-bottom: 18px;
 	}
-	.note {
-		display: flex;
-		gap: 12px;
-		align-items: flex-start;
+	h2 {
+		margin: 0;
+		font-size: 22px;
 	}
-	.note p {
-		margin: 4px 0 0;
+	header p {
+		margin: 5px 0 0;
+		font-size: 13px;
 	}
-	.ifaces {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-		gap: 14px;
-	}
-	.row {
-		display: flex;
-		justify-content: space-between;
-		gap: 10px;
-		padding: 5px 0;
-		font-size: 12px;
-		border-bottom: 1px solid var(--border);
-		word-break: break-all;
-	}
-	.row:last-child {
-		border-bottom: none;
-	}
-	.warn {
-		color: var(--warning);
-	}
-	.modal-backdrop {
-		position: fixed;
-		inset: 0;
-		background: rgba(0, 0, 0, 0.55);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		z-index: 50;
-	}
-	.modal {
-		max-width: 420px;
-		box-shadow: var(--card-shadow);
-	}
-	.modal h3 {
-		margin: 0 0 8px;
-	}
-	.modal-actions {
-		display: flex;
-		justify-content: flex-end;
-		gap: 8px;
-		margin-top: 16px;
+	@media (max-width: 900px) {
+		.tools {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 18px;
+		}
+		nav {
+			position: static;
+			display: flex;
+			gap: 6px;
+			margin: 0 -24px;
+			padding: 2px 24px;
+			overflow-x: auto;
+			scrollbar-width: none;
+		}
+		.group {
+			display: flex;
+			gap: 6px;
+		}
+		.group-name {
+			display: none;
+		}
+		nav button {
+			min-height: 40px;
+			border: 1px solid var(--border);
+			background: var(--surface);
+		}
 	}
 </style>
