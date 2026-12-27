@@ -91,22 +91,22 @@ func NewOIDC(cfg OIDCConfig, publicHost string) (*OIDC, error) {
 		return nil, nil
 	}
 	if cfg.Issuer == "" || cfg.ClientID == "" {
-		return nil, errors.New("set both SERVERDASH_OIDC_ISSUER and SERVERDASH_OIDC_CLIENT_ID")
+		return nil, errOIDCFields
 	}
 	if err := secureURL(cfg.Issuer); err != nil {
-		return nil, fmt.Errorf("SERVERDASH_OIDC_ISSUER: %w", err)
+		return nil, fmt.Errorf("the issuer URL %w", err)
 	}
 	if cfg.RedirectURL == "" {
 		if publicHost == "" || publicHost == "localhost" {
-			return nil, errors.New("set SERVERDASH_PUBLIC_HOST or SERVERDASH_OIDC_REDIRECT_URL, so the provider knows where to send people back")
+			return nil, errors.New("add a redirect URL, or set SERVERDASH_PUBLIC_HOST in .env, so the provider knows where to send people back")
 		}
 		cfg.RedirectURL = "https://" + publicHost + CallbackPath
 	}
 	if err := secureURL(cfg.RedirectURL); err != nil {
-		return nil, fmt.Errorf("SERVERDASH_OIDC_REDIRECT_URL: %w", err)
+		return nil, fmt.Errorf("the redirect URL %w", err)
 	}
 	if u, _ := url.Parse(cfg.RedirectURL); u.Path != CallbackPath {
-		return nil, fmt.Errorf("SERVERDASH_OIDC_REDIRECT_URL must end in %s", CallbackPath)
+		return nil, fmt.Errorf("the redirect URL must end in %s", CallbackPath)
 	}
 	if cfg.Name == "" {
 		cfg.Name = "SSO"
@@ -238,23 +238,35 @@ const AccessHeader = "Cf-Access-Jwt-Assertion"
 // AccessLogoutPath is served by Cloudflare on every protected hostname.
 const AccessLogoutPath = "/cdn-cgi/access/logout"
 
+const certsPath = "/cdn-cgi/access/certs"
+
+var (
+	errOIDCFields   = errors.New("add both the issuer URL and the client ID")
+	errAccessFields = errors.New("add both the team domain and the Audience (AUD) tag")
+	errTeamDomain   = errors.New("the team domain must look like your-team.cloudflareaccess.com")
+)
+
+func cleanTeamDomain(s string) string {
+	return strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(s), "https://"), "/")
+}
+
 type Access struct{ verifier *oidc.IDTokenVerifier }
 
 // NewAccess returns nil without an error when Access mode is off.
 func NewAccess(teamDomain, audience string) (*Access, error) {
-	teamDomain = strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(teamDomain), "https://"), "/")
+	teamDomain = cleanTeamDomain(teamDomain)
 	audience = strings.TrimSpace(audience)
 	if teamDomain == "" && audience == "" {
 		return nil, nil
 	}
 	if teamDomain == "" || audience == "" {
-		return nil, errors.New("set both SERVERDASH_ACCESS_TEAM_DOMAIN and SERVERDASH_ACCESS_AUD")
+		return nil, errAccessFields
 	}
 	if strings.ContainsAny(teamDomain, "/:@?# ") || !strings.Contains(teamDomain, ".") {
-		return nil, errors.New("SERVERDASH_ACCESS_TEAM_DOMAIN must look like your-team.cloudflareaccess.com")
+		return nil, errTeamDomain
 	}
 	issuer := "https://" + teamDomain
-	keys := oidc.NewRemoteKeySet(oidc.ClientContext(context.Background(), httpClient), issuer+"/cdn-cgi/access/certs")
+	keys := oidc.NewRemoteKeySet(oidc.ClientContext(context.Background(), httpClient), issuer+certsPath)
 	return NewAccessWithKeys(issuer, audience, keys), nil
 }
 

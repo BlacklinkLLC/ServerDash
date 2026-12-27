@@ -46,6 +46,10 @@ func pathTarget(names ...string) func(*Server, *http.Request) string {
 	}
 }
 
+func named(name string) func(*Server, *http.Request) string {
+	return func(*Server, *http.Request) string { return name }
+}
+
 // auditRules covers every route that changes something or opens a shell.
 // TestEveryChangeIsAudited fails when a new one is missing.
 var auditRules = map[string]auditRule{
@@ -124,8 +128,10 @@ var auditRules = map[string]auditRule{
 
 	"PUT /api/settings":         {action: "settings.appearance"},
 	"POST /api/settings/logo":   {action: "settings.logo"},
-	"DELETE /api/settings/logo": {action: "settings.logo", target: func(*Server, *http.Request) string { return "removed" }},
+	"DELETE /api/settings/logo": {action: "settings.logo", target: named("removed")},
 	"PUT /api/alerts":           {action: "settings.alerts", body: []string{"enabled", "provider"}},
+	"PUT /api/sso/oidc":         {action: "settings.sso", target: named("OpenID Connect"), body: []string{"enabled", "issuer", "clientId", "redirectUrl"}},
+	"PUT /api/sso/access":       {action: "settings.sso", target: named("Cloudflare Access"), body: []string{"enabled", "teamDomain", "audience"}},
 	"POST /api/alerts/test":     {action: "settings.test-email"},
 	"POST /api/updates/apply":   {action: "settings.update-serverdash"},
 	"GET /api/audit/export":     {action: "audit.export"},

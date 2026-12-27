@@ -36,11 +36,11 @@ func (s *Server) handleAuthProviders(w http.ResponseWriter, r *http.Request) {
 		// Access vouches for them but no admin has approved them yet.
 		AccessPending string `json:"accessPending,omitempty"`
 	}{}
-	if s.oidc != nil {
-		out.OIDC = s.oidc.Name()
+	if o := s.sso.OIDC(); o != nil {
+		out.OIDC = o.Name()
 	}
-	if s.access != nil {
-		if id, ok, _ := s.access.Identify(r); ok {
+	if a := s.sso.Access(); a != nil {
+		if id, ok, _ := a.Identify(r); ok {
 			if _, err := s.store.UserByIdentity(r.Context(), id.Issuer, id.Subject); errors.Is(err, store.ErrNotFound) {
 				out.AccessPending = id.Label()
 			}
@@ -50,11 +50,12 @@ func (s *Server) handleAuthProviders(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleOIDCLogin(w http.ResponseWriter, r *http.Request) {
-	if s.oidc == nil {
+	provider := s.sso.OIDC()
+	if provider == nil {
 		writeError(w, http.StatusNotFound, errors.New("single sign-on isn't set up"))
 		return
 	}
-	target, flow, err := s.oidc.Begin()
+	target, flow, err := provider.Begin()
 	if err != nil {
 		log.Printf("sso: can't reach the provider: %v", err)
 		signInPage(w, r, "unavailable")
@@ -66,7 +67,8 @@ func (s *Server) handleOIDCLogin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
-	if s.oidc == nil {
+	provider := s.sso.OIDC()
+	if provider == nil {
 		writeError(w, http.StatusNotFound, errors.New("single sign-on isn't set up"))
 		return
 	}
@@ -91,7 +93,7 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
-	id, err := s.oidc.Finish(ctx, flow, q.Get("state"), q.Get("code"))
+	id, err := provider.Finish(ctx, flow, q.Get("state"), q.Get("code"))
 	if errors.Is(err, sso.ErrState) {
 		signInPage(w, r, "expired")
 		return
@@ -138,10 +140,11 @@ func (s *Server) userForIdentity(ctx context.Context, id sso.Identity) (store.Us
 
 // accessUser signs in requests that came through Cloudflare Access.
 func (s *Server) accessUser(r *http.Request) (store.User, bool) {
-	if s.access == nil {
+	access := s.sso.Access()
+	if access == nil {
 		return store.User{}, false
 	}
-	id, ok, err := s.access.Identify(r)
+	id, ok, err := access.Identify(r)
 	if err != nil {
 		log.Printf("sso: rejected a Cloudflare Access token from %s: %v", r.RemoteAddr, err)
 	}
@@ -174,6 +177,80 @@ func (s *Server) auditAccess(r *http.Request, id sso.Identity, user store.User, 
 	s.audit(e)
 }
 
+// --- Settings ---
+
+type ssoView struct {
+	sso.View
+	// Detected suggests settings from the admin's own connection.
+	Detected *sso.AccessSettings `json:"detected,omitempty"`
+	// You is who Cloudflare Access says the admin is.
+	You *identityDTO `json:"you,omitempty"`
+}
+
+func (s *Server) handleGetSSO(w http.ResponseWriter, r *http.Request) {
+	out := ssoView{View: s.sso.View()}
+	if d, ok := sso.Detect(r); ok {
+		out.Detected = &d
+	}
+	if a := s.sso.Access(); a != nil {
+		if id, ok, _ := a.Identify(r); ok {
+			// Admins usually have a session, so nothing has put them on the
+			// list yet.
+			if _, err := s.userForIdentity(r.Context(), id); err != nil && !errors.Is(err, store.ErrNotFound) {
+				writeError(w, http.StatusInternalServerError, err)
+				return
+			}
+			list, err := s.store.ListIdentities(r.Context())
+			if err != nil {
+				writeError(w, http.StatusInternalServerError, err)
+				return
+			}
+			for _, i := range list {
+				if i.Issuer == id.Issuer && i.Subject == id.Subject {
+					dto := newIdentityDTO(i)
+					out.You = &dto
+				}
+			}
+		}
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleUpdateOIDC(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		sso.OIDCSettings
+		ClientSecret *string `json:"clientSecret"`
+	}
+	if err := decodeJSON(r, &req); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	if req.ClientSecret != nil {
+		auditOf(r).Detail += ", client secret changed" // never the value
+	}
+	s.ssoSaved(w, r, s.sso.SaveOIDC(r.Context(), req.OIDCSettings, req.ClientSecret))
+}
+
+func (s *Server) handleUpdateAccess(w http.ResponseWriter, r *http.Request) {
+	var req sso.AccessSettings
+	if err := decodeJSON(r, &req); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	s.ssoSaved(w, r, s.sso.SaveAccess(r.Context(), req, r))
+}
+
+func (s *Server) ssoSaved(w http.ResponseWriter, r *http.Request, err error) {
+	switch {
+	case errors.Is(err, sso.ErrInEnv), errors.Is(err, sso.ErrLockout):
+		writeError(w, http.StatusConflict, err)
+	case err != nil:
+		writeError(w, http.StatusBadRequest, err)
+	default:
+		s.handleGetSSO(w, r)
+	}
+}
+
 // --- Managing linked accounts (admin) ---
 
 type identityDTO struct {
@@ -188,6 +265,10 @@ type identityDTO struct {
 	LastSeen      string `json:"lastSeen"`
 }
 
+func newIdentityDTO(i store.Identity) identityDTO {
+	return identityDTO{i.ID, i.Issuer, i.Subject, i.Email, i.EmailVerified, i.Name, i.UserID, i.Username, i.LastSeen.Format(timeFormat)}
+}
+
 func (s *Server) handleListIdentities(w http.ResponseWriter, r *http.Request) {
 	list, err := s.store.ListIdentities(r.Context())
 	if err != nil {
@@ -196,7 +277,7 @@ func (s *Server) handleListIdentities(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]identityDTO, 0, len(list))
 	for _, i := range list {
-		out = append(out, identityDTO{i.ID, i.Issuer, i.Subject, i.Email, i.EmailVerified, i.Name, i.UserID, i.Username, i.LastSeen.Format(timeFormat)})
+		out = append(out, newIdentityDTO(i))
 	}
 	writeJSON(w, http.StatusOK, out)
 }

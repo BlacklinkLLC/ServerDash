@@ -85,31 +85,20 @@ func main() {
 		trusted = append(trusted, netip.MustParsePrefix("127.0.0.0/8"), netip.MustParsePrefix("::1/128"))
 	}
 	srv.SetTrustedProxies(trusted)
-	if box, err := secrets.Open(filepath.Join(cfg.DataDir, "secret.key")); err != nil {
-		log.Printf("serverdash: email alerts are unavailable: %v", err)
+	box, err := secrets.Open(filepath.Join(cfg.DataDir, "secret.key"))
+	if err != nil {
+		log.Printf("serverdash: email alerts and saved sign-in secrets are unavailable: %v", err)
 	} else {
 		alertManager := alerts.NewManager(db, box, sampler, dockerClient)
 		alertManager.Start(context.Background())
 		srv.SetAlerts(alertManager)
 	}
-	// A mistake in the SSO settings turns SSO off rather than stopping the
-	// dashboard: signing in with a password still works.
-	oidcLogin, err := sso.NewOIDC(sso.OIDCConfig{
+	signOn := sso.NewManager(context.Background(), db, box, sso.OIDCConfig{
 		Issuer: cfg.OIDCIssuer, ClientID: cfg.OIDCClientID, ClientSecret: cfg.OIDCClientSecret,
 		RedirectURL: cfg.OIDCRedirectURL, Name: cfg.OIDCName,
-	}, cfg.PublicHost)
-	if err != nil {
-		log.Printf("serverdash: OIDC sign-in is off: %v", err)
-	} else if oidcLogin != nil {
-		log.Printf("serverdash: OIDC sign-in is on (redirect URL: %s)", oidcLogin.RedirectURL())
-	}
-	access, err := sso.NewAccess(cfg.AccessTeamDomain, cfg.AccessAudience)
-	if err != nil {
-		log.Printf("serverdash: Cloudflare Access sign-in is off: %v", err)
-	} else if access != nil {
-		log.Printf("serverdash: Cloudflare Access sign-in is on (%s)", cfg.AccessTeamDomain)
-	}
-	srv.SetSSO(oidcLogin, access)
+	}, sso.AccessSettings{TeamDomain: cfg.AccessTeamDomain, Audience: cfg.AccessAudience}, cfg.PublicHost)
+	signOn.LogStatus()
+	srv.SetSSO(signOn)
 	// Started only once srv exists: the first heartbeat runs immediately
 	// and calls back into it for this server's status.
 	agent.Start(context.Background())

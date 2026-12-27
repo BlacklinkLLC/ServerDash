@@ -132,6 +132,12 @@ func (s *Store) ListUsers(ctx context.Context) ([]User, error) {
 // noOtherAdmin is true when the user is the only admin left.
 const noOtherAdmin = `(SELECT role FROM users WHERE id = ?1) = 'admin' AND (SELECT COUNT(*) FROM users WHERE role = 'admin') = 1`
 
+// AdminHasPassword reports whether some admin can sign in without SSO.
+func (s *Store) AdminHasPassword(ctx context.Context) (ok bool, err error) {
+	err = s.DB.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE role = 'admin' AND password_hash <> '!')`).Scan(&ok)
+	return ok, err
+}
+
 func (s *Store) isLastAdmin(ctx context.Context, id int64) bool {
 	var last bool
 	_ = s.DB.QueryRowContext(ctx, `SELECT `+noOtherAdmin, id).Scan(&last)

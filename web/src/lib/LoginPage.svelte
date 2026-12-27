@@ -11,7 +11,7 @@
 	let providers = $state({});
 
 	const ssoMessages = {
-		pending: "Your account isn't approved yet. An admin can approve it under Admin → Users.",
+		pending: "Your account isn't approved yet. An admin can approve it under Admin → Single sign-on.",
 		cancelled: 'Sign-in was cancelled.',
 		expired: 'That sign-in expired. Please try again.',
 		unavailable: "The sign-in provider can't be reached. Try again, or use your password.",
@@ -51,7 +51,7 @@
 			<p class="subtitle">{branding?.loginMessage || 'Sign in to continue.'}</p>
 
 			{#if providers.accessPending}
-				<p class="notice">Cloudflare Access signed you in as <strong>{providers.accessPending}</strong>, but an admin still has to approve you under Admin → Users.</p>
+				<p class="notice">Cloudflare Access signed you in as <strong>{providers.accessPending}</strong>, but an admin still has to approve you under Admin → Single sign-on.</p>
 			{/if}
 			{#if error}
 				<p class="error">{error}</p>

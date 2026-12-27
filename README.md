@@ -191,22 +191,35 @@ If none of these fit, make your own role under **Admin → Roles**: start a new 
 
 ## Single sign-on
 
-ServerDash can sign people in through an OpenID Connect provider (Authentik, Keycloak, Google, Entra ID and others), through Cloudflare Access, or both. Both are off by default and set up in `.env`; restart ServerDash after changing it. Signing in with a local username and password always keeps working.
+ServerDash can sign people in through an OpenID Connect provider (Authentik, Keycloak, Google, Entra ID and others), through Cloudflare Access, or both. Both are off by default. Set them up under **Admin → Single sign-on**; changes work right away, without a restart. Signing in with a local username and password always keeps working.
 
-**Nobody new gets in automatically.** The first time someone signs in through SSO, they appear under **Admin → Users → Single sign-on**. An admin approves them with a role, or links them to an existing account. People are recognized by the provider's permanent ID for them (issuer and subject), never by email or username, so nobody can take over an account by having a matching email.
+**Nobody new gets in automatically.** The first time someone signs in through SSO, they appear under **Admin → Single sign-on**. An admin approves them with a role, or links them to an existing account. People are recognized by the provider's permanent ID for them (issuer and subject), never by email or username, so nobody can take over an account by having a matching email.
 
 ### OpenID Connect
 
 1. Create a web application with your provider and give it this redirect URL: `https://<your ServerDash host>/api/auth/oidc/callback`
-2. Set `SERVERDASH_OIDC_ISSUER`, `SERVERDASH_OIDC_CLIENT_ID` and `SERVERDASH_OIDC_CLIENT_SECRET`. Set `SERVERDASH_OIDC_NAME` to change the button's label.
+2. Under **Admin → Single sign-on → OpenID Connect**, enter the issuer URL, client ID and client secret, tick **Let people sign in this way** and save. ServerDash checks that the provider answers before it turns this on.
+
+The client secret is stored encrypted and never shown again. If you change the issuer or client ID, you have to enter it again.
 
 ServerDash uses the authorization code flow with PKCE (S256) and asks only for `openid profile email`.
 
 ### Cloudflare Access
 
-If Access already protects your dashboard, ServerDash can use its sign-in instead of asking again. Set `SERVERDASH_ACCESS_TEAM_DOMAIN` (`your-team.cloudflareaccess.com`) and `SERVERDASH_ACCESS_AUD` (the application's Audience tag).
+If Access already protects your dashboard, ServerDash can use its sign-in instead of asking again:
+
+1. Open the dashboard at its Cloudflare address and go to **Admin → Single sign-on**.
+2. Press **Fill in from my connection**, or enter your team domain (`your-team.cloudflareaccess.com`) and the application's Audience (AUD) tag yourself, then save.
+3. Press **Link to my account**, so Access signs you in as yourself.
 
 ServerDash checks the signature, issuer, audience and expiry of the token Access adds to each request, so sending the header yourself from inside your network does nothing. Signing out also signs you out of Access.
+
+### Good to know
+
+- Changing these settings needs the **Set up single sign-on** permission, which only admins have at first. Give it only to people you trust with the server: whoever chooses the provider can decide who gets in as whom.
+- ServerDash refuses to turn off or replace a provider while no admin has a password, so you can't lock everyone out.
+- You can set providers up in `.env` instead, with the `SERVERDASH_OIDC_*` and `SERVERDASH_ACCESS_*` settings in `.env.example`. Those always win, and the page shows them as read-only. To manage a provider in the app, remove its lines from `.env`, restart, and enter it there.
+- In a cluster, each server has its own single sign-on settings.
 
 ## Configuration notes
 

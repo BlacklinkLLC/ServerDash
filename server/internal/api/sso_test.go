@@ -23,6 +23,7 @@ import (
 
 	"serverdash/internal/auth"
 	"serverdash/internal/config"
+	"serverdash/internal/secrets"
 	"serverdash/internal/sso"
 	"serverdash/internal/store"
 )
@@ -137,7 +138,7 @@ func TestOIDCSignIn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.SetSSO(o, nil)
+	s.SetSSO(sso.Fixed(o, nil))
 	h := s.Routes()
 
 	res := p.signIn(t, h, nil)
@@ -223,7 +224,7 @@ func TestCloudflareAccess(t *testing.T) {
 	if w := do(s.Routes(), "GET", "/api/auth/me", token); w.Code != http.StatusUnauthorized {
 		t.Fatalf("Access mode is off, but its header gave %d", w.Code)
 	}
-	s.SetSSO(nil, sso.NewAccessWithKeys(issuer, "aud", &oidc.StaticKeySet{PublicKeys: []crypto.PublicKey{&key.PublicKey}}))
+	s.SetSSO(sso.Fixed(nil, sso.NewAccessWithKeys(issuer, "aud", &oidc.StaticKeySet{PublicKeys: []crypto.PublicKey{&key.PublicKey}})))
 	h := s.Routes()
 	if w := do(h, "GET", "/api/auth/me", token); w.Code != http.StatusUnauthorized {
 		t.Fatalf("unknown Access user got %d", w.Code)
@@ -287,5 +288,89 @@ func TestReplicasMirrorLinks(t *testing.T) {
 	sync()
 	if _, err := replica.UserByIdentity(ctx, "i", "s"); err == nil {
 		t.Error("the link outlived its removal on the primary")
+	}
+}
+
+func TestSSOSettingsInTheApp(t *testing.T) {
+	s, p, ctx := testServer(t), newProvider(t), context.Background()
+	box, err := secrets.Open(filepath.Join(t.TempDir(), "secret.key"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.SetSSO(sso.NewManager(ctx, s.store, box, sso.OIDCConfig{}, sso.AccessSettings{}, "localhost"))
+	h := s.Routes()
+	admin := signedIn(t, s, "admin", store.RoleAdmin)
+	manager, _ := userWith(t, s, "manager", store.PermUsersManage, store.PermSettings)
+	body := fmt.Sprintf(`{"enabled":true,"issuer":%q,"clientId":"client","clientSecret":"s3cret-value","redirectUrl":"http://localhost/api/auth/oidc/callback","name":"Work"}`, p.URL)
+
+	want(t, h, http.StatusForbidden, "GET", "/api/sso", "", manager)
+	want(t, h, http.StatusForbidden, "PUT", "/api/sso/oidc", body, manager)
+	want(t, h, http.StatusUnauthorized, "PUT", "/api/sso/oidc", body, "")
+	want(t, h, http.StatusNotFound, "GET", "/api/auth/oidc/login", "", "")
+
+	w := call(h, "PUT", "/api/sso/oidc", body, admin)
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"active":true`) || strings.Contains(w.Body.String(), "s3cret") {
+		t.Fatalf("saving: %d %s", w.Code, w.Body)
+	}
+	// It works at once, without a restart, and new people still wait.
+	if w := call(h, "GET", "/api/auth/providers", "", ""); !strings.Contains(w.Body.String(), `"Work"`) {
+		t.Errorf("providers = %s", w.Body)
+	}
+	if res := p.signIn(t, h, nil); res.Header.Get("Location") != "/?sso=pending" {
+		t.Errorf("sign-in went to %q", res.Header.Get("Location"))
+	}
+	want(t, h, http.StatusOK, "PUT", "/api/sso/oidc", strings.Replace(strings.Replace(body, `"enabled":true`, `"enabled":false`, 1), `"clientSecret":"s3cret-value",`, "", 1), admin)
+	want(t, h, http.StatusNotFound, "GET", "/api/auth/oidc/login", "", "")
+
+	saved, changed := 0, 0
+	for _, e := range entries(t, s, store.AuditFilter{}) {
+		if strings.Contains(fmt.Sprint(e), "s3cret") {
+			t.Errorf("the secret is in the audit log: %+v", e)
+		}
+		if e.Action == "settings.sso" && e.User == "admin" && e.Target == "OpenID Connect" && strings.Contains(e.Detail, p.URL) {
+			saved++
+			if strings.Contains(e.Detail, "client secret changed") {
+				changed++
+			}
+		}
+	}
+	if saved != 2 || changed != 1 {
+		t.Errorf("audit log has %d saves, %d with a new secret", saved, changed)
+	}
+}
+
+func TestAdminSeesTheirOwnAccessIdentity(t *testing.T) {
+	s := testServer(t)
+	key, _ := rsa.GenerateKey(rand.Reader, 2048)
+	const issuer = "https://team.cloudflareaccess.com"
+	s.SetSSO(sso.Fixed(nil, sso.NewAccessWithKeys(issuer, "aud", &oidc.StaticKeySet{PublicKeys: []crypto.PublicKey{&key.PublicKey}})))
+	h := s.Routes()
+	admin := signedIn(t, s, "admin", store.RoleAdmin)
+	get := func(token string) (v struct {
+		You      *identityDTO
+		Detected *sso.AccessSettings
+	}) {
+		r := httptest.NewRequest("GET", "/api/sso", nil)
+		r.AddCookie(&http.Cookie{Name: auth.CookieName, Value: admin})
+		r.Header.Set(sso.AccessHeader, token)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if err := json.Unmarshal(w.Body.Bytes(), &v); err != nil || w.Code != http.StatusOK {
+			t.Fatalf("%d %s", w.Code, w.Body)
+		}
+		return v
+	}
+	token := signRS256(t, key, map[string]any{"iss": issuer, "aud": []string{"aud"}, "sub": "u1", "email": "me@example.com", "exp": time.Now().Add(time.Hour).Unix()})
+	v := get(token)
+	if v.You == nil || v.You.Email != "me@example.com" || v.You.UserID != 0 || v.Detected == nil {
+		t.Fatalf("got %+v", v)
+	}
+	want(t, h, http.StatusOK, "POST", fmt.Sprintf("/api/identities/%d/approve", v.You.ID), fmt.Sprintf(`{"userId":%d}`, idOf(t, s, "admin")), admin)
+	if v := get(token); v.You == nil || v.You.Username != "admin" {
+		t.Errorf("after linking: %+v", v.You)
+	}
+	// An unsigned token may suggest settings, but never says who someone is.
+	if v := get(token[:len(token)-8] + "AAAAAAAA"); v.You != nil {
+		t.Errorf("a forged token was believed: %+v", v.You)
 	}
 }

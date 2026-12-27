@@ -34,6 +34,7 @@ const (
 	PermPluginsRun    Permission = "plugins.run"
 	PermPluginsManage Permission = "plugins.manage"
 	PermUsersManage   Permission = "users.manage"
+	PermSSO           Permission = "sso.manage"
 	PermSettings      Permission = "settings.manage"
 	PermAlerts        Permission = "alerts.manage"
 	PermCluster       Permission = "cluster.manage"
@@ -82,6 +83,7 @@ var Permissions = []PermissionInfo{
 	{PermPluginsManage, "Plugins", "Turn plugins on, change them and run all their actions", "Plugins run commands on the server."},
 
 	{PermUsersManage, "Administration", "Manage users, sign-in requests and roles, up to their own permissions", ""},
+	{PermSSO, "Administration", "Set up single sign-on", "Whoever chooses the sign-in provider can decide who gets in as whom."},
 	{PermSettings, "Administration", "Change the appearance settings", ""},
 	{PermAlerts, "Administration", "Change email alerts", ""},
 	{PermCluster, "Administration", "Manage the cluster", "Another server can be given a copy of every account, or control of this one."},

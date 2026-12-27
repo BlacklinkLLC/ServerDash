@@ -234,7 +234,7 @@
 	let allowed = $derived({
 		containers: can('containers.view', 'kubernetes.view'),
 		automations: can('automation.workflows', 'automation.scripts', 'automation.rules'),
-		admin: can('users.manage', 'settings.manage', 'alerts.manage', 'audit.view', 'updates.manage'),
+		admin: can('users.manage', 'sso.manage', 'settings.manage', 'alerts.manage', 'audit.view', 'updates.manage'),
 	});
 	$effect(() => {
 		if (user && allowed[page] === false) page = 'dashboard';

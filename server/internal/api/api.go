@@ -34,8 +34,7 @@ type Server struct {
 	sampler    *system.Sampler
 	history    *history.Recorder
 	alerts     *alerts.Manager
-	oidc       *sso.OIDC   // nil when not set up
-	access     *sso.Access // nil when off
+	sso        *sso.Manager
 
 	routes         *auditedMux
 	anon           anonLimit
@@ -51,6 +50,7 @@ func New(cfg config.Config, docker *containers.Client, st *store.Store, kube *ku
 		plugins:    pm,
 		sampler:    sampler,
 		agent:      agent,
+		sso:        sso.Fixed(nil, nil),
 		cfg:        cfg,
 		docker:     docker,
 		store:      st,
@@ -69,7 +69,7 @@ func (s *Server) SetHistory(h *history.Recorder) { s.history = h }
 // SetTrustedProxies names the proxies whose X-Forwarded-For is believed.
 func (s *Server) SetTrustedProxies(p []netip.Prefix) { s.trustedProxies = p }
 
-func (s *Server) SetSSO(o *sso.OIDC, a *sso.Access) { s.oidc, s.access = o, a }
+func (s *Server) SetSSO(m *sso.Manager) { s.sso = m }
 
 func (s *Server) SetAlerts(a *alerts.Manager) { s.alerts = a }
 
@@ -261,6 +261,11 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/alerts", store.PermAlerts, s.handleGetAlerts)
 	mux.HandleFunc("PUT /api/alerts", store.PermAlerts, s.handleUpdateAlerts)
 	mux.HandleFunc("POST /api/alerts/test", store.PermAlerts, s.handleTestAlert)
+
+	// --- Single sign-on settings ---
+	mux.HandleFunc("GET /api/sso", store.PermSSO, s.handleGetSSO)
+	mux.HandleFunc("PUT /api/sso/oidc", store.PermSSO, s.handleUpdateOIDC)
+	mux.HandleFunc("PUT /api/sso/access", store.PermSSO, s.handleUpdateAccess)
 
 	// --- Self-update ---
 	mux.HandleFunc("GET /api/updates/status", store.PermUpdates, s.handleUpdateStatus)

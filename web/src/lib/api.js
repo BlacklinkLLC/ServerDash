@@ -68,7 +68,10 @@ export const api = {
 	me: () => request('/api/auth/me'),
 	authProviders: () => request('/api/auth/providers'),
 
-	// --- Single sign-on accounts (admin) ---
+	// --- Single sign-on (admin) ---
+	sso: () => request('/api/sso'),
+	updateSsoOidc: (settings) => put('/api/sso/oidc', settings),
+	updateSsoAccess: (settings) => put('/api/sso/access', settings),
 	identities: () => request('/api/identities'),
 	approveIdentity: (id, choice) => post(`/api/identities/${id}/approve`, choice),
 	deleteIdentity: (id) => del(`/api/identities/${id}`),
