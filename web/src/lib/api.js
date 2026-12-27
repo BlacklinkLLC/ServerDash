@@ -245,17 +245,18 @@ export const api = {
 	// --- Settings / branding / appearance ---
 	settings: () => request('/api/settings'),
 	updateSettings: (patch) => put('/api/settings', patch),
-	uploadLogo: async (file) => {
+	// name: logo, logo-light, favicon or sign-in-image
+	uploadBrandImage: async (name, file) => {
 		const form = new FormData();
-		form.append('logo', file);
-		const res = await fetch('/api/settings/logo', { method: 'POST', credentials: 'include', body: form });
+		form.append(name, file);
+		const res = await fetch(`/api/settings/${name}`, { method: 'POST', credentials: 'include', body: form });
 		if (!res.ok) {
 			const body = await res.json().catch(() => ({}));
 			throw new ApiError(res.status, body.error || `${res.status} ${res.statusText}`);
 		}
 		return res.json();
 	},
-	deleteLogo: () => del('/api/settings/logo'),
+	deleteBrandImage: (name) => del(`/api/settings/${name}`),
 
 	// --- Self-update (admin) ---
 	updateStatus: () => request('/api/updates/status'),

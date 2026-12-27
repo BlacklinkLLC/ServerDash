@@ -1,6 +1,8 @@
 <script>
 	import { api } from './api.js';
+	import Announcement from './Announcement.svelte';
 	import BrandLogo from './BrandLogo.svelte';
+	import HelpLink from './HelpLink.svelte';
 	import WaitingPage from './WaitingPage.svelte';
 
 	let { branding, onready } = $props();
@@ -53,7 +55,8 @@
 {:else if waiting}
 	<WaitingPage {branding} pending={providers.pending} {onready} onback={() => (waiting = false)} />
 {:else}
-	<div class="wrap">
+	<div class="wrap" class:picture={branding?.signInImageUrl} style:--picture={branding?.signInImageUrl && `url("${branding.signInImageUrl}")`}>
+		<Announcement {branding} />
 		<div class="center">
 			<form class="auth-card" onsubmit={submit}>
 				<div class="brand">
@@ -82,6 +85,7 @@
 				{#if providers.pending && !providers.pending.approved}
 					<button class="link" type="button" onclick={() => (waiting = true)}>Back to waiting for approval</button>
 				{/if}
+				<HelpLink {branding} />
 			</form>
 		</div>
 		<footer>{branding?.footerText || `${branding?.appName ?? 'ServerDash'} · ©${new Date().getFullYear()}`}</footer>
@@ -94,6 +98,15 @@
 		display: flex;
 		flex-direction: column;
 		background: var(--bg);
+	}
+	/* Darkened or lightened a little, so the footer stays readable. */
+	.picture {
+		background:
+			linear-gradient(color-mix(in srgb, var(--bg) 25%, transparent), color-mix(in srgb, var(--bg) 85%, transparent)),
+			var(--picture) center / cover;
+	}
+	.picture footer {
+		color: var(--text);
 	}
 	.center {
 		flex: 1;

@@ -60,6 +60,7 @@ var ReplicatedSettings = []string{
 	"background_pattern", "refresh_seconds", "warn_threshold", "crit_threshold",
 	"overview_widgets", "widget_layout", "logo_height", "tagline", "login_message",
 	"show_brand_badge", "favicon_from_logo", "footer_text", "footer_links",
+	"header_text", "announcement", "announcement_level", "help_label", "help_url",
 	"dashboard_show_system", "dashboard_show_containers",
 }
 

@@ -83,12 +83,15 @@ func (s *Server) SetAlerts(a *alerts.Manager) { s.alerts = a }
 // with both a public GET and an admin-only PUT/POST on the same path — like
 // /api/settings — only exposes the read.
 var publicPaths = map[string]bool{
-	"GET /api/health":        true,
-	"GET /api/setup/status":  true,
-	"POST /api/setup":        true,
-	"POST /api/auth/login":   true,
-	"GET /api/settings":      true,
-	"GET /api/branding/logo": true,
+	"GET /api/health":                 true,
+	"GET /api/setup/status":           true,
+	"POST /api/setup":                 true,
+	"POST /api/auth/login":            true,
+	"GET /api/settings":               true,
+	"GET /api/branding/logo":          true,
+	"GET /api/branding/logo-light":    true,
+	"GET /api/branding/favicon":       true,
+	"GET /api/branding/sign-in-image": true,
 	// Cluster: authenticated by a single-use join token / node secret
 	// instead of a session.
 	"POST /api/cluster/register":  true,
@@ -259,9 +262,11 @@ func (s *Server) Routes() http.Handler {
 	// --- Settings / branding ---
 	mux.HandleFunc("GET /api/settings", public, s.handleGetSettings)
 	mux.HandleFunc("PUT /api/settings", store.PermSettings, s.handleUpdateSettings)
-	mux.HandleFunc("POST /api/settings/logo", store.PermSettings, s.handleUploadLogo)
-	mux.HandleFunc("DELETE /api/settings/logo", store.PermSettings, s.handleDeleteLogo)
-	mux.HandleFunc("GET /api/branding/logo", public, s.handleServeLogo)
+	for name := range brandImages {
+		mux.HandleFunc("POST /api/settings/"+name, store.PermSettings, s.handleUploadBrandImage(name))
+		mux.HandleFunc("DELETE /api/settings/"+name, store.PermSettings, s.handleDeleteBrandImage(name))
+		mux.HandleFunc("GET /api/branding/"+name, public, s.handleServeBrandImage(name))
+	}
 
 	// --- Audit log: reading only, there is no way to change it ---
 	mux.HandleFunc("GET /api/audit", store.PermAuditView, s.handleListAudit)

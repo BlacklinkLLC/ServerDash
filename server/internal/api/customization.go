@@ -99,6 +99,7 @@ type appearancePatch struct {
 }
 
 type updateSettingsRequest struct {
+	brandText
 	AppName           string          `json:"appName"`
 	AccentColor       string          `json:"accentColor"`
 	ShowSystem        *bool           `json:"showSystem"`

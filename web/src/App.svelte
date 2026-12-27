@@ -2,6 +2,7 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { api, setTargetNode } from './lib/api.js';
 	import { ranges } from './lib/charts/timeaxis.js';
+	import Announcement from './lib/Announcement.svelte';
 	import Avatar from './lib/Avatar.svelte';
 	import { applyAppearance, mergeSettings, resolveWidgetLayout } from './lib/preferences.js';
 	import SystemOverview from './lib/SystemOverview.svelte';
@@ -158,7 +159,9 @@
 		setUser(u);
 		// First, so that the page doesn't open in the server's colors and then
 		// switch to this person's.
-		await loadPreferences();
+		// The settings too: the admin pages start from them, and would offer to
+		// save blanks.
+		await Promise.all([loadPreferences(), brandingLoaded]);
 		authState = 'ready';
 	}
 
@@ -207,8 +210,10 @@
 	}
 
 	let timer;
+	let brandingLoaded;
 	onMount(async () => {
-		await Promise.all([loadBranding(), resolveAuth()]);
+		brandingLoaded = loadBranding();
+		await Promise.all([brandingLoaded, resolveAuth()]);
 	});
 	$effect(() => {
 		branding;
@@ -266,7 +271,7 @@
 		<div class="brand">
 			<BrandLogo {branding} size={branding.logoHeight || 22} />
 			<div class="brand-copy">
-				<span class="eyebrow">Server dashboard</span>
+				{#if branding.headerText}<span class="eyebrow">{branding.headerText}</span>{/if}
 				<h1>{branding.appName}</h1>
 			</div>
 		</div>
@@ -309,6 +314,7 @@
 		</div>
 	</header>
 
+	<Announcement {branding} />
 	<main class:wide={['dashboard', 'tools', 'admin'].includes(page)}>
 		{#if targetNode}
 			<div class="remote-banner">

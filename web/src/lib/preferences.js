@@ -84,19 +84,19 @@ export function applyAppearance(settings) {
 	root.dataset.font = settings?.fontFamily || 'modern';
 	root.dataset.radius = settings?.borderRadius || 'default';
 	root.dataset.pattern = settings?.backgroundPattern || 'none';
-	updateFavicon(settings?.logoUrl, settings?.faviconFromLogo !== false);
+	updateFavicon(settings?.faviconUrl || (settings?.faviconFromLogo !== false && settings?.logoUrl));
 }
 
-function updateFavicon(logoUrl, enabled) {
+function updateFavicon(url) {
 	let link = document.querySelector('link[data-serverdash-favicon]');
-	if (enabled && logoUrl) {
+	if (url) {
 		if (!link) {
 			link = document.createElement('link');
 			link.rel = 'icon';
 			link.dataset.serverdashFavicon = 'true';
 			document.head.appendChild(link);
 		}
-		link.href = logoUrl;
+		link.href = url;
 		return;
 	}
 	link?.remove();

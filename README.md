@@ -143,7 +143,7 @@ Removing a node revokes its secret; it keeps running standalone until it joins a
 
 Admins set what everyone gets, on three pages under **Admin**:
 
-- **Branding**: app name, logo and its height, tab icon, and sign-in message
+- **Branding**: app name and the text above it, logo (with another one for light themes if you like), browser tab icon, the sign-in page's message, background picture and help link, and an announcement for the top of every page
 - **Default look**: theme, accent color, font, spacing, corners and background
 - **Dashboard**: refresh interval, warning levels, and which widgets appear, in what order and width
 
@@ -160,6 +160,8 @@ There are 20 built-in themes, dark and light. Some come with an accent color, wh
 Themes you make under Preferences are only for you. Themes an admin makes under **Admin → Default look** are offered to everyone, and one of them can be the default. Each place holds up to 30. If a shared theme is deleted, whoever used it goes back to the server's default.
 
 To pass a theme on, open it and choose **Copy to share** or **Download**; the other person uses **Import**. A theme is a small JSON file with a name and hex colors, and nothing else in it is read.
+
+Everything under **Branding** is visible before signing in, the announcement included, so keep it free of secrets. In a cluster, replicas copy the text but not the pictures.
 
 The refresh interval accepts fractions as small as `0.1` seconds, but below 2 seconds every open dashboard keeps the server's CPU busy. Unknown plugin widget IDs left in an old layout are ignored instead of breaking the dashboard, so a removed or renamed plugin doesn't lock you out.
 
@@ -262,7 +264,7 @@ ServerDash downloads the picture itself, so browsers never contact the provider 
 
 ## Data persistence
 
-Everything ServerDash stores (users, sessions, nicknames, settings and branding, user preferences, managed container definitions and deploy history, scripts, workflows, and metrics history, and alert settings) lives in one SQLite file at `SERVERDASH_DB_PATH`, which defaults to `/data/serverdash.db` inside the container. An uploaded logo is stored next to it under `SERVERDASH_DATA_DIR`, which defaults to the same `/data`.
+Everything ServerDash stores (users, sessions, nicknames, settings and branding, user preferences, managed container definitions and deploy history, scripts, workflows, and metrics history, and alert settings) lives in one SQLite file at `SERVERDASH_DB_PATH`, which defaults to `/data/serverdash.db` inside the container. Uploaded logos, icons and backgrounds are stored next to it under `SERVERDASH_DATA_DIR`, which defaults to the same `/data`.
 
 `docker-compose.yml` keeps `/data` in a named volume, `serverdash-data`. Like any Docker volume, it survives `docker compose up -d --build`, image rebuilds, and `docker compose down` (without `-v`). Your data is lost only if you delete the volume or run ServerDash another way, such as plain `docker run`, without mounting a persistent path at `/data`.
 

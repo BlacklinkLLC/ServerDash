@@ -4,10 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
-	"os"
-	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -15,10 +12,9 @@ import (
 )
 
 const (
-	defaultAppName    = "ServerDash"
-	defaultAccent     = "#ffb020"
-	maxAppNameLength  = 60
-	maxLogoUploadSize = 2 << 20
+	defaultAppName   = "ServerDash"
+	defaultAccent    = "#ffb020"
+	maxAppNameLength = 60
 )
 
 var (
@@ -26,21 +22,17 @@ var (
 	errAccentColor     = errors.New("accent color must be a 6-digit hex code like #ffb020")
 )
 
-var logoContentTypes = map[string]string{
-	"image/png":     "png",
-	"image/jpeg":    "jpg",
-	"image/svg+xml": "svg",
-	"image/webp":    "webp",
-	"image/x-icon":  "ico",
-}
-
-func (s *Server) brandingDir() string {
-	return filepath.Join(s.cfg.DataDir, "branding")
-}
-
 type settingsResponse struct {
 	AppName           string              `json:"appName"`
 	LogoURL           *string             `json:"logoUrl,omitempty"`
+	LogoLightURL      *string             `json:"logoLightUrl,omitempty"`
+	FaviconURL        *string             `json:"faviconUrl,omitempty"`
+	SignInImageURL    *string             `json:"signInImageUrl,omitempty"`
+	HeaderText        string              `json:"headerText"`
+	Announcement      string              `json:"announcement"`
+	AnnouncementLevel string              `json:"announcementLevel"`
+	HelpLabel         string              `json:"helpLabel"`
+	HelpURL           string              `json:"helpUrl"`
 	AccentColor       string              `json:"accentColor"`
 	Theme             string              `json:"theme"`
 	SharedThemes      []customTheme       `json:"sharedThemes"`
@@ -113,6 +105,15 @@ func (s *Server) currentSettings(r *http.Request) settingsResponse {
 
 	resp := settingsResponse{
 		AppName:           settingString(s, r, "app_name", defaultAppName),
+		LogoURL:           s.brandImageURL(r, "logo"),
+		LogoLightURL:      s.brandImageURL(r, "logo-light"),
+		FaviconURL:        s.brandImageURL(r, "favicon"),
+		SignInImageURL:    s.brandImageURL(r, "sign-in-image"),
+		HeaderText:        defaultHeaderText,
+		Announcement:      settingString(s, r, "announcement", ""),
+		AnnouncementLevel: settingString(s, r, "announcement_level", "info"),
+		HelpLabel:         settingString(s, r, "help_label", ""),
+		HelpURL:           settingString(s, r, "help_url", ""),
 		AccentColor:       settingString(s, r, "accent_color", defaultAccent),
 		ShowSystem:        settingBool(s, r, "dashboard_show_system", true),
 		ShowContainers:    settingBool(s, r, "dashboard_show_containers", true),
@@ -136,10 +137,9 @@ func (s *Server) currentSettings(r *http.Request) settingsResponse {
 		ShowBrandBadge:    true,
 		FaviconFromLogo:   settingBool(s, r, "favicon_from_logo", true),
 	}
-	if ext, ok, _ := s.store.GetSetting(r.Context(), "logo_ext"); ok && ext != "" {
-		version, _, _ := s.store.GetSetting(r.Context(), "logo_updated_at")
-		url := "/api/branding/logo?v=" + version
-		resp.LogoURL = &url
+	// Empty means no text there, which isn't the same as never set.
+	if v, ok, _ := s.store.GetSetting(r.Context(), "header_text"); ok {
+		resp.HeaderText = v
 	}
 	return resp
 }
@@ -169,6 +169,10 @@ func (s *Server) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	appearance, err := validateAppearancePatch(req.appearancePatch(), s.widgetCatalog(r))
 	if err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	if err := req.brandText.validate(appearance); err != nil {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
@@ -210,76 +214,4 @@ func (s *Server) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, s.currentSettings(r))
-}
-
-func (s *Server) handleUploadLogo(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, maxLogoUploadSize)
-	if err := r.ParseMultipartForm(maxLogoUploadSize); err != nil {
-		writeError(w, http.StatusBadRequest, errors.New("logo file too large or malformed upload"))
-		return
-	}
-	file, header, err := r.FormFile("logo")
-	if err != nil {
-		writeError(w, http.StatusBadRequest, errors.New("missing \"logo\" file in upload"))
-		return
-	}
-	defer file.Close()
-
-	contentType := header.Header.Get("Content-Type")
-	ext, ok := logoContentTypes[contentType]
-	if !ok {
-		writeError(w, http.StatusBadRequest, fmt.Errorf("unsupported image type %q (use PNG, JPEG, SVG, WebP, or ICO)", contentType))
-		return
-	}
-
-	if err := os.MkdirAll(s.brandingDir(), 0o755); err != nil {
-		writeError(w, http.StatusInternalServerError, err)
-		return
-	}
-	removeExistingLogo(s.brandingDir())
-
-	dest, err := os.Create(filepath.Join(s.brandingDir(), "logo."+ext))
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
-		return
-	}
-	defer dest.Close()
-	if _, err := io.Copy(dest, file); err != nil {
-		writeError(w, http.StatusInternalServerError, err)
-		return
-	}
-
-	if err := s.store.SetSetting(r.Context(), "logo_ext", ext); err != nil {
-		writeError(w, http.StatusInternalServerError, err)
-		return
-	}
-	if err := s.store.SetSetting(r.Context(), "logo_updated_at", strconv.FormatInt(time.Now().UnixNano(), 36)); err != nil {
-		writeError(w, http.StatusInternalServerError, err)
-		return
-	}
-
-	writeJSON(w, http.StatusOK, s.currentSettings(r))
-}
-
-func (s *Server) handleDeleteLogo(w http.ResponseWriter, r *http.Request) {
-	removeExistingLogo(s.brandingDir())
-	_ = s.store.DeleteSetting(r.Context(), "logo_ext")
-	_ = s.store.DeleteSetting(r.Context(), "logo_updated_at")
-	writeJSON(w, http.StatusOK, s.currentSettings(r))
-}
-
-func removeExistingLogo(dir string) {
-	for _, ext := range logoContentTypes {
-		_ = os.Remove(filepath.Join(dir, "logo."+ext))
-	}
-}
-
-func (s *Server) handleServeLogo(w http.ResponseWriter, r *http.Request) {
-	ext, ok, err := s.store.GetSetting(r.Context(), "logo_ext")
-	if err != nil || !ok || ext == "" {
-		http.NotFound(w, r)
-		return
-	}
-	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-	http.ServeFile(w, r, filepath.Join(s.brandingDir(), "logo."+ext))
 }

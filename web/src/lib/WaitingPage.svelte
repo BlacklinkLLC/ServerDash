@@ -3,6 +3,7 @@
 	// It keeps checking, and lets them in as soon as that happens.
 	import { api } from './api.js';
 	import BrandLogo from './BrandLogo.svelte';
+	import HelpLink from './HelpLink.svelte';
 
 	// pending is missing if the server doesn't know who's in this browser.
 	let { branding, pending, onready, onback } = $props();
@@ -129,6 +130,7 @@
 			<button class="link" onclick={onback}>Sign in with a password</button>
 			{#if access}<a class="link" href="/cdn-cgi/access/logout">Not you? Switch account</a>{/if}
 		{/if}
+		<HelpLink {branding} />
 	</footer>
 </div>
 
