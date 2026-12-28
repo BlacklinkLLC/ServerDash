@@ -168,6 +168,10 @@ cd web && npm install && npm run dev          # dashboard on :5173
 
 Run the tests with `go test ./...` in `server/` and `npm test` in `web/`.
 
+## License
+
+ServerDash is free to use, change and share under the [MIT License](LICENSE).
+
 <br>
 
 <div align="center">
