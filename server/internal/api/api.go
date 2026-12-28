@@ -286,6 +286,7 @@ func (s *Server) Routes() http.Handler {
 
 	// --- Self-update ---
 	mux.HandleFunc("GET /api/updates/status", store.PermUpdates, s.handleUpdateStatus)
+	mux.HandleFunc("GET /api/updates/progress", store.PermUpdates, s.handleUpdateProgress)
 	mux.HandleFunc("POST /api/updates/apply", store.PermUpdates, s.handleApplyUpdate)
 
 	authMW := &auth.Middleware{

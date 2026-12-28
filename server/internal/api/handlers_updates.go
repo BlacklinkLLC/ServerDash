@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	"serverdash/internal/selfupdate"
@@ -29,13 +30,21 @@ func (s *Server) handleUpdateStatus(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, selfupdate.CheckStatus(r.Context(), dir))
 }
 
+func (s *Server) handleUpdateProgress(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, selfupdate.CurrentProgress())
+}
+
 func (s *Server) handleApplyUpdate(w http.ResponseWriter, r *http.Request) {
 	dir, found := s.checkout(r.Context())
 	if !found {
 		dir = ""
 	}
 	if err := selfupdate.Apply(r.Context(), dir, s.cfg.DockerSocket, s.cfg.ComposeCmd, s.cfg.UpdateCmd); err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+		status := http.StatusInternalServerError
+		if errors.Is(err, selfupdate.ErrRunning) {
+			status = http.StatusConflict
+		}
+		writeError(w, status, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{

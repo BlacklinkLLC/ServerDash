@@ -94,6 +94,8 @@ sudo docker compose exec serverdash sqlite3 /data/serverdash.db \
 
 **Admin → Updates can't find or open its folder.** Native installs normally find it. For a container, add the line the page shows. See [Update from the dashboard](install.md#update-from-the-dashboard).
 
+**Update now does nothing.** Versions before December 28, 2026 could say "Update triggered" and then stop without a word on native installs. Run `sudo serverdash update` once; the button works from then on, and shows the reason if an update fails.
+
 **An update stops with a git error.** You changed a file that came with ServerDash. See [Update](maintenance.md#update).
 
 **It doesn't come back after an update.** Run `sudo serverdash logs` for the reason, then [ServerDash Doctor](command-line.md#serverdash-doctor).

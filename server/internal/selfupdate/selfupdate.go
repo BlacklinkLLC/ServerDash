@@ -208,7 +208,8 @@ func CheckStatus(ctx context.Context, dir string) Status {
 // detached sibling container so it survives this container being replaced.
 // It returns once the pull has succeeded and the rebuild has been handed
 // off — not once the rebuild itself finishes, since by then this process
-// may no longer exist to report back.
+// may no longer exist to report back. If it does, CurrentProgress has the
+// reason why.
 //
 // nativeCmd, when non-empty, is a native install's rebuild command; it's
 // launched as a transient systemd unit instead of a sibling container,
@@ -216,10 +217,18 @@ func CheckStatus(ctx context.Context, dir string) Status {
 // otherwise kill it as a child of this process.
 //
 // socket is where the container runtime's socket is on the host.
-func Apply(ctx context.Context, dir, socket string, composeCmd, nativeCmd []string) error {
+func Apply(ctx context.Context, dir, socket string, composeCmd, nativeCmd []string) (err error) {
 	if dir == "" {
 		return fmt.Errorf("self-update isn't configured (ServerDash doesn't know where its git checkout is)")
 	}
+	if err := begin(); err != nil {
+		return err
+	}
+	defer func() {
+		if err != nil {
+			finish(false, "") // the caller has the reason
+		}
+	}()
 
 	branch, err := runGit(ctx, dir, "rev-parse", "--abbrev-ref", "HEAD")
 	if err != nil {
@@ -230,7 +239,7 @@ func Apply(ctx context.Context, dir, socket string, composeCmd, nativeCmd []stri
 	}
 
 	if len(nativeCmd) > 0 {
-		return launchNative(nativeCmd)
+		return launchNative(dir, nativeCmd)
 	}
 
 	image, err := ownImage(ctx)
@@ -257,11 +266,13 @@ func Apply(ctx context.Context, dir, socket string, composeCmd, nativeCmd []stri
 		"-c", shellCmd,
 	)
 	var out bytes.Buffer
-	cmd.Stdout = &out
-	cmd.Stderr = &out
+	var warnings bytes.Buffer
+	cmd.Stdout = &out // the container's ID
+	cmd.Stderr = &warnings
 	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("launch rebuild: %w: %s", err, strings.TrimSpace(out.String()))
+		return fmt.Errorf("launch rebuild: %w: %s", err, strings.TrimSpace(warnings.String()))
 	}
+	go followContainer(strings.TrimSpace(out.String()))
 	return nil
 }
 
@@ -284,18 +295,4 @@ func ownImage(ctx context.Context) (string, error) {
 		return "", fmt.Errorf("empty image reference")
 	}
 	return image, nil
-}
-
-func launchNative(cmdline []string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	args := append([]string{"--unit", "serverdash-update-" + strconv.FormatInt(time.Now().Unix(), 10), "--collect", "--"}, cmdline...)
-	cmd := exec.CommandContext(ctx, "systemd-run", args...)
-	var out bytes.Buffer
-	cmd.Stdout = &out
-	cmd.Stderr = &out
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("launch rebuild: %w: %s", err, strings.TrimSpace(out.String()))
-	}
-	return nil
 }

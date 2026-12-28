@@ -6,7 +6,8 @@
 	let error = $state(null);
 	let checking = $state(true);
 	let applying = $state(false);
-	let applied = $state(false);
+	let done = $state(false); // just updated
+	let problem = $state(null); // what an update that failed said, by line
 
 	async function check() {
 		checking = true;
@@ -23,16 +24,56 @@
 
 	async function apply() {
 		if (!confirm('Pull the latest code and rebuild? ServerDash will restart — this page will briefly disconnect.')) return;
+		problem = null;
+		done = false;
 		applying = true;
 		error = null;
 		try {
 			await api.applyUpdate();
-			applied = true;
+			follow();
 		} catch (e) {
+			// Someone else started one: watch that instead.
+			if (e.status === 409) return follow();
 			error = e.message;
 			applying = false;
 		}
 	}
+
+	// ServerDash forgets the update when it restarts, so once it answers and
+	// knows of none, the update is through.
+	async function follow() {
+		applying = true;
+		while (!gone) {
+			await new Promise((r) => (timer = setTimeout(r, 2500)));
+			let p;
+			try {
+				p = await api.updateProgress();
+			} catch (e) {
+				// Not answering is what a restart looks like. An answer that
+				// says no is a version from before this could be followed.
+				if (e.status !== 404 && e.status !== 401) continue;
+				p = {};
+			}
+			if (gone || p.running) continue;
+			if (p.failed) problem = p.log ?? [];
+			else {
+				await check();
+				done = !status?.error && status?.commitsBehind === 0;
+				if (!done && !status?.error) problem = ['It ended, but ServerDash is still on the old version.'];
+			}
+			break;
+		}
+		applying = false;
+	}
+
+	// Still going, for someone who left this page and came back.
+	let gone = false;
+	let timer;
+	api.updateProgress().then((p) => p.running && !applying && follow()).catch(() => {});
+	$effect(() => () => {
+		gone = true;
+		clearTimeout(timer);
+	});
 </script>
 
 <div class="tab">
@@ -45,8 +86,25 @@
 		<p class="error">{error}</p>
 	{/if}
 
-	{#if checking}
+	{#if problem && !applying}
+		<div class="block" role="alert">
+			<p class="error"><b>The update didn't work.</b> ServerDash is still running the version it had.</p>
+			{#if problem.length}<pre>{problem.join('\n')}</pre>{/if}
+			<p class="muted">You can also update from a terminal on the server: <code>sudo serverdash update</code></p>
+		</div>
+	{:else if done && !applying}
+		<div class="block" role="status">
+			<p><b>Updated.</b> <button class="btn subtle" onclick={() => location.reload()}><Icon name="Refresh" size={13} /> Load the new dashboard</button></p>
+		</div>
+	{/if}
+
+	{#if checking && !applying}
 		<p class="muted">Checking…</p>
+	{:else if applying}
+		<div class="block" role="status">
+			<p><b>Updating…</b></p>
+			<p>This takes a few minutes. ServerDash restarts at the end, and this page says when it's done. You can leave it.</p>
+		</div>
 	{:else if !status?.enabled}
 		{#if status?.directory}
 			<div class="block">
@@ -63,10 +121,6 @@
 	{:else if status.error}
 		<p class="error">{status.error}</p>
 		<button class="btn subtle" onclick={check}><Icon name="Refresh" size={13} /> Retry</button>
-	{:else if applied}
-		<div class="block">
-			<p>Update triggered — rebuilding and restarting now. This page will reconnect once it's back.</p>
-		</div>
 	{:else}
 		<div class="block">
 			<div class="row">
@@ -88,7 +142,7 @@
 			<div class="row">
 				<button class="btn subtle" onclick={check}><Icon name="Refresh" size={13} /> Check again</button>
 				{#if status.commitsBehind > 0}
-					<button class="btn primary" onclick={apply} disabled={applying}><Icon name="Download" size={13} /> {applying ? 'Updating…' : 'Update now'}</button>
+					<button class="btn primary" onclick={apply}><Icon name="Download" size={13} /> Update now</button>
 				{/if}
 			</div>
 		</div>

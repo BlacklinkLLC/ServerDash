@@ -260,5 +260,6 @@ export const api = {
 
 	// --- Self-update (admin) ---
 	updateStatus: () => request('/api/updates/status'),
+	updateProgress: () => request('/api/updates/progress'),
 	applyUpdate: () => post('/api/updates/apply'),
 };
