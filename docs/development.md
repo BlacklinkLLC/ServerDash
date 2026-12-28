@@ -65,6 +65,12 @@ A few choices that explain the rest:
 - **Podman needs no code of its own,** because its socket speaks Docker's language.
 - **One SQLite file** holds everything, so there's no database to run.
 
+## Automatic tests
+
+GitHub runs all of this on every push to `main` and every pull request: formatting, `go vet` and the tests for the API, the tests and build of the dashboard, the checks that keep these guides correct, and a build of the container that has to start and answer. It's in `.github/workflows/test.yml`.
+
+It tells you when something broke, but doesn't stop anyone from installing it. Run the tests before you push.
+
 ## Adding things
 
 - **A route:** register it in `api.go` with the permission it needs, and describe it for the audit log in `audit.go` if it changes something.

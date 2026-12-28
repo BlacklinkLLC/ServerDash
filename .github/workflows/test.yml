@@ -1,0 +1,85 @@
+# Runs everything a change has to pass, on every push to main and every pull
+# request. People install straight from main, so a red mark here matters.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push makes the run for the one before it pointless.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    name: API
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Formatting
+        run: |
+          files=$(gofmt -l .)
+          if [ -n "$files" ]; then echo "Run gofmt -w on:"; echo "$files"; exit 1; fi
+      - run: go vet ./...
+      - run: go test ./...
+      - run: CGO_ENABLED=0 go build -o /dev/null ./cmd/serverdash
+
+  dashboard:
+    name: Dashboard and guides
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  install:
+    name: Scripts and container
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Shell scripts can be read
+        run: for f in install.sh fix.sh scripts/*.sh; do bash -n "$f"; done
+      - name: The compose file is valid
+        run: docker compose --env-file .env.example config --quiet
+      - name: The image builds
+        run: docker build --tag serverdash:test .
+      - name: It starts, and both halves answer
+        run: |
+          docker run --detach --name serverdash-test --publish 127.0.0.1:9900:9900 serverdash:test
+          for i in $(seq 30); do
+            if curl --fail --silent http://127.0.0.1:9900/api/health && curl --fail --silent http://127.0.0.1:9900/ | grep --quiet '<div id="app">'; then exit 0; fi
+            sleep 1
+          done
+          docker logs serverdash-test
+          exit 1
