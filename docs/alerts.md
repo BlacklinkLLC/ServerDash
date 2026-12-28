@@ -1,28 +1,53 @@
 # Email alerts
 
-Get an email when something goes wrong, and another when it's fixed.
+Get an email when something goes wrong, and another when it's fixed. Alerts are off until you set them up under **Admin → Alerts**.
 
-ServerDash can email you when something goes wrong, and again when it's fixed. Alerts are off until an admin sets them up under **Admin → Alerts**.
+## Set it up
 
-**What it watches** (each can be turned off):
+1. Choose a provider:
 
-- Disks that are nearly full (90% by default).
-- Containers that fail their health check, crash, run out of memory, or keep restarting. Stopping a container yourself doesn't count.
-- CPU or memory that averages above a limit (90% over 10 minutes by default). Short spikes don't count.
+   | Provider | You need |
+   | --- | --- |
+   | **Resend** | An API key from [resend.com](https://resend.com), and a domain you verified there |
+   | **SMTP** | The server, port, username and password from your mail provider |
 
-Checks run every 30 seconds. A problem sends one email when it starts and one when it's resolved. If the same problem comes back within the cooldown (60 minutes by default), ServerDash stays quiet unless it's still there when the cooldown ends.
+2. Enter the **from** address, and who gets the emails. Up to 20 people, one per line.
+3. Choose what to watch.
+4. Turn on **Send email alerts** and save.
+5. Press **Send test email**. If it fails, you see the provider's own error.
 
-**Providers:**
+For SMTP, use **STARTTLS** with port 587 or **TLS** with port 465. **None** is only for a mail server on the same machine or a trusted network, and ServerDash never sends a password that way. Many providers, such as Gmail, want an app password instead of your normal one.
 
-- **Resend**: enter an API key and a from address on a domain you've verified with Resend.
-- **SMTP**: any server, using STARTTLS (usually port 587) or TLS (usually port 465). Unencrypted connections are only for a trusted local relay, and ServerDash won't send a password over one.
+## What it watches
 
-**Send test email** uses the saved settings and shows the provider's own error if it fails. Alerts that can't be sent are kept and retried for up to 23 hours, including across restarts.
+| Problem | Default | Good to know |
+| --- | --- | --- |
+| **Full disks** | 90% used | Every disk |
+| **Unhealthy or crashed containers** | On | Failed health checks, crashes, running out of memory, and restarting over and over. Stopping one yourself doesn't count |
+| **High CPU** | 90% on average for 10 minutes | Short spikes don't count |
+| **High memory** | 90% on average for 10 minutes | The same |
 
-The API key and SMTP password are encrypted in the database and never shown again after you save them. The encryption key is a separate file, `secret.key`, in `SERVERDASH_DATA_DIR`. Back it up separately: if you restore the database without it, enter the key and password again.
+You can turn each one off and change the numbers. ServerDash looks every 30 seconds.
 
-A container that exits with an error while ServerDash itself is stopped isn't reported.
+## When emails are sent
+
+- **One when a problem starts, one when it's over.** Nothing in between.
+- **If it comes back quickly,** you don't get another email within the cooldown, 60 minutes unless you change it. If the problem is still there when the cooldown ends, you do.
+- **If sending fails,** ServerDash keeps trying for up to 23 hours, also after a restart.
+
+## What it can't tell you
+
+- **That the server is down.** ServerDash runs on it, so it goes down too. Use an uptime service that checks `/api/health` from outside, or a second server in a [cluster](clusters.md), which shows it as offline.
+- **That a container crashed while ServerDash was stopped.**
+- **Other things,** such as a website or a systemd service. A [workflow](workflows.md) can do that, and can post to Discord, Slack or ntfy as well.
+
+## Your key and password
+
+They're encrypted in the database and never shown again. The key that opens them is a separate file, `secret.key`, in the [data folder](configuration.md#whats-stored-where). If you restore the database without it, enter them again.
+
+If you change the SMTP server, port or username, you also have to enter the password again. That way nobody can send the saved password to a server of their own.
+
 
 ---
 
-[← Back to the README](../README.md)
+[← All guides](README.md)

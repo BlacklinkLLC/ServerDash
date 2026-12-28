@@ -87,4 +87,4 @@ Recent deployments
 
 ---
 
-[← Back to the README](../README.md)
+[← All guides](README.md)

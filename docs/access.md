@@ -2,32 +2,86 @@
 
 Who can get in, what they can do, and the record of what they did.
 
-## Roles and first run
+**On this page:** [Accounts](#accounts) · [Roles](#roles) · [Permissions](#permissions) · [Single sign-on](#single-sign-on) · [Profile pictures](#profile-pictures) · [Audit log](#audit-log)
 
-On first start, with an empty database, every page redirects to a setup screen that requires you to create an administrator account. Until that account exists, nothing else works: the dashboard, the container and Kubernetes views, and every API route except health, setup, and login are blocked. After setup, everyone must sign in.
+## Accounts
 
-Everyone has a role, and a role is a set of permissions. Set them under **Admin → Users** and **Admin → Roles**.
+Everyone signs in, and nothing but the sign-in page works before that. The first account is an admin. The installer creates it, or you do [in the browser](install.md#setting-up-in-the-browser).
+
+Add people under **Admin → Users → Add user** with a username (at least 3 characters), a password (at least 8) and a role. There's no invitation email, so tell them the password yourself.
+
+- **Forgotten password:** press **Reset password** next to their name. If no admin can sign in, see [Troubleshooting](troubleshooting.md#signing-in).
+- **Staying signed in:** a session lasts 7 days.
+- **Someone left:** delete their account. They're signed out at once.
+
+## Roles
+
+Everyone has one role, and a role is a set of [permissions](#permissions).
 
 | Role | Can do |
 | --- | --- |
-| Admin | Everything |
-| Operator | Create and control containers and pods, run operator plugin actions, and see processes, services and system logs |
-| Viewer | See the dashboard, containers, pods and their logs |
-| Auditor | See what a viewer sees, plus processes, services, system logs and the audit log. Changes nothing |
-| Deployer | Create, deploy, restart and read logs for containers. Can't delete them or open a terminal |
-| Automation manager | See what a viewer sees, and edit and run scripts and workflows |
+| **Admin** | Everything |
+| **Operator** | Create and control containers and pods, run operator plugin actions, and see processes, services and system logs |
+| **Viewer** | See the dashboard, containers, pods and their logs |
+| **Auditor** | See what a viewer sees, plus processes, services, system logs and the audit log. Changes nothing |
+| **Deployer** | Create, deploy, restart and read logs for containers. Can't delete them or open a terminal |
+| **Automation manager** | See what a viewer sees, and edit and run scripts and workflows |
 
-If none of these fit, make your own role under **Admin → Roles**: start a new one or copy one, then tick its permissions. For example, a role can see containers without their logs, which can contain secrets.
+If none of these fit, make your own under **Admin → Roles**: start a new one or copy one, then tick its permissions.
 
-- Changes apply right away, also to people who are signed in: an open terminal closes when someone loses access to it. They're recorded in the audit log.
+**Which one to give?** Someone who only wants to know if things are up: viewer. Someone who releases your apps: deployer. Someone who fixes things at night: operator. Keep admin for one or two people.
+
+**The rules:**
+
+- Changes work right away, also for people who are signed in. An open terminal closes when someone loses access to it.
 - Nobody can give out a permission they don't have, change their own role, or change the account of someone who has permissions they don't.
 - The last admin can't be deleted or given another role.
-- Some permissions can lead to control of the whole server, for example terminals, files, scripts, workflows, creating containers and managing plugins. The Roles page says which and why. Give those only to people you trust with the server.
-- Permissions apply to every container, not to one at a time.
+- Permissions apply to all containers, not to one at a time.
+- **In a cluster,** they also apply to the other servers someone opens from this one. A server on an older version treats people with a newer role as viewers.
 
-**Upgrading:** admins, operators and viewers keep exactly the access they had. If you go back to an older version, people with any other role become viewers there.
+**After an update:** admins, operators and viewers keep the access they had. If you go back to an older version, people with any other role become viewers there.
 
-**Clusters:** what someone may do also applies to the other servers they open from this one. Update every server to use the newer roles everywhere: a replica on an older version treats people with one as viewers.
+## Permissions
+
+⚠️ marks the ones that can lead to control of the whole server. Give those only to people you trust with it. The dashboard's numbers need no permission: everyone who can sign in sees them.
+
+| Permission | ID | |
+| :--- | :--- | :--- |
+| **Containers** | | |
+| See containers and images | `containers.view` |  |
+| Read container logs, which can contain secrets | `containers.logs` |  |
+| Start, stop, restart and nickname containers | `containers.control` |  |
+| Create, deploy and update containers, and pull images | `containers.deploy` | ⚠️ A new container can be given access to every file on the server. |
+| Delete containers and images | `containers.delete` |  |
+| Open a terminal in a container | `containers.terminal` | ⚠️ Some containers can control the server. |
+| **Kubernetes** | | |
+| See pods, deployments and services | `kubernetes.view` |  |
+| Read pod logs, which can contain secrets | `kubernetes.logs` |  |
+| Scale, restart and delete | `kubernetes.manage` |  |
+| **Server** | | |
+| See processes and open ports | `server.processes` |  |
+| Stop processes | `server.signal` |  |
+| See system services | `services.view` |  |
+| Start, stop, enable and disable system services | `services.control` |  |
+| Read the system log | `server.logs` |  |
+| Read files anywhere on the server | `server.files` | ⚠️ This includes passwords and keys. |
+| Open a terminal on the server | `server.terminal` | ⚠️ This is full control of the server. |
+| Use the browser that runs on the server | `server.browser` | ⚠️ It can open files and pages only the server can reach. |
+| **Automation** | | |
+| Edit and run scripts and tests | `automation.scripts` | ⚠️ A script can do anything on the server. |
+| Edit and run workflows | `automation.workflows` | ⚠️ A workflow can run any command. |
+| Change the built-in rules, and clean up unused containers and images | `automation.rules` | ⚠️ Backups can copy any folder on the server. |
+| **Plugins** | | |
+| Run plugin actions meant for operators | `plugins.run` |  |
+| Turn plugins on, change them and run all their actions | `plugins.manage` | ⚠️ Plugins run commands on the server. |
+| **Administration** | | |
+| Manage users, sign-in requests and roles, up to their own permissions | `users.manage` |  |
+| Set up single sign-on | `sso.manage` | ⚠️ Whoever chooses the sign-in provider can decide who gets in as whom. |
+| Change the appearance settings | `settings.manage` |  |
+| Change email alerts | `alerts.manage` |  |
+| Manage the cluster | `cluster.manage` | ⚠️ Another server can be given a copy of every account, or control of this one. |
+| Update ServerDash | `updates.manage` |  |
+| Read and export the audit log | `audit.view` |  |
 
 ## Single sign-on
 
@@ -82,4 +136,4 @@ Actions on another server in a cluster are recorded on both: here with your name
 
 ---
 
-[← Back to the README](../README.md)
+[← All guides](README.md)

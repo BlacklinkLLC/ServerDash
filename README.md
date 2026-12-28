@@ -33,7 +33,7 @@ One command on a Linux server:
 curl -fsSL https://raw.githubusercontent.com/BlacklinkLLC/ServerDash/main/install.sh | sudo bash
 ```
 
-It sets everything up and runs ServerDash as a service. Run it in a terminal and it asks how you'd like to install. Then open `http://<your server>:9900` and create your admin account.
+It sets everything up and runs ServerDash as a service. Run it in a terminal and it asks how you'd like to install. At the end it prints the address and your admin password, which is shown only once, so save it.
 
 <details>
 <summary><b>Other ways to install</b></summary>
@@ -56,6 +56,7 @@ curl -fsSL https://raw.githubusercontent.com/BlacklinkLLC/ServerDash/main/instal
 
 ```sh
 cp .env.example .env
+echo "SERVERDASH_SETUP_CODE=$(openssl rand -hex 8)" >> .env   # the first page asks for this
 docker compose up -d --build
 ```
 
@@ -64,7 +65,7 @@ docker compose up -d --build
 To update, press **Update now** under **Admin → Updates**, or run `sudo serverdash update`. The [install guide](docs/install.md) covers every option, plus Podman, Kubernetes and SELinux.
 
 > [!IMPORTANT]
-> ServerDash can control your whole server. Put it behind HTTPS, and don't open it to the internet without a reverse proxy or tunnel in front.
+> ServerDash can control your whole server. Put it behind HTTPS, and don't open its port to the internet. [Here's how](docs/https.md).
 
 ## What it does
 
@@ -93,7 +94,7 @@ Build [workflows](docs/workflows.md) from blocks: pull, rebuild, check, notify. 
 <td valign="top">
 
 ### 🛠️ Look after the server
-Processes, open ports, files, a terminal and a [remote browser](docs/browser.md). Native installs add systemd services and system logs.
+[Processes, open ports, files and a terminal](docs/tools.md). Native installs add systemd services, system logs and a [remote browser](docs/browser.md).
 
 </td>
 </tr>
@@ -101,7 +102,7 @@ Processes, open ports, files, a terminal and a [remote browser](docs/browser.md)
 <td valign="top">
 
 ### 🔐 Control who gets in
-[Roles](docs/access.md#roles-and-first-run) down to single permissions, [single sign-on](docs/access.md#single-sign-on) through OpenID Connect or Cloudflare Access, and an [audit log](docs/access.md#audit-log) that can't be edited in the dashboard.
+[Roles](docs/access.md#roles) down to single permissions, [single sign-on](docs/access.md#single-sign-on) through OpenID Connect or Cloudflare Access, and an [audit log](docs/access.md#audit-log) that can't be edited in the dashboard.
 
 </td>
 <td valign="top">
@@ -142,20 +143,15 @@ Link servers into a [cluster](docs/clusters.md) and switch between them from one
 
 ## Documentation
 
-| Guide | What's in it |
+**New here?** [Getting started](docs/getting-started.md) takes you from an empty server to a safe dashboard in about ten minutes.
+
+| | |
 | :--- | :--- |
-| 🚀 [Install and configure](docs/install.md) | Install options, settings, where data is stored, updating |
-| ✨ [All features](docs/features.md) | The complete list |
-| 👥 [Users, roles and sign-in](docs/access.md) | Permissions, single sign-on, profile pictures, audit log |
-| 🎨 [Customization](docs/customization.md) | Branding, themes, dashboard widgets |
-| 📦 [Managed containers and terminals](docs/containers.md) | Deploy, adopt and roll back containers, web terminal |
-| ⚡ [Workflows](docs/workflows.md) | Triggers, blocks, variables, file access |
-| 🔔 [Email alerts](docs/alerts.md) | What's watched, Resend and SMTP |
-| 🌐 [Clusters](docs/clusters.md) | Primaries, nodes and replicas |
-| 🧩 [Plugins](docs/plugins.md) | Turning them on, permissions, [writing your own](plugins/README.md) |
-| 🖥️ [Remote browser](docs/browser.md) | Setting up Chromium on the server |
-| 🏗️ [Architecture and development](docs/development.md) | How it's built |
-| 🗺️ [Roadmap](docs/roadmap.md) | What might come next |
+| 🚀 **Set up** | [Install](docs/install.md) · [HTTPS and remote access](docs/https.md) · [Settings reference](docs/configuration.md) |
+| 🧰 **Use it** | [Containers and Kubernetes](docs/containers.md) · [Server tools](docs/tools.md) · [Workflows](docs/workflows.md) · [Scripts and rules](docs/scripts-and-rules.md) · [Email alerts](docs/alerts.md) · [Plugins](docs/plugins.md) · [Remote browser](docs/browser.md) |
+| 👥 **Share it** | [Users, roles and sign-in](docs/access.md) · [Customization](docs/customization.md) · [Clusters](docs/clusters.md) |
+| 🩺 **Keep it healthy** | [Updates and backups](docs/maintenance.md) · [Troubleshooting](docs/troubleshooting.md) · [Security](docs/security.md) · [The `serverdash` command](docs/command-line.md) |
+| 🏗️ **Build on it** | [HTTP API](docs/api.md) · [Writing a plugin](plugins/README.md) · [Architecture and development](docs/development.md) · [All features](docs/features.md) · [Roadmap](docs/roadmap.md) |
 
 ## Development
 

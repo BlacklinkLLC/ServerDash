@@ -1,100 +1,196 @@
-# Installing ServerDash
+# Install
 
-Every way to install, configure and update ServerDash.
+Every way to install ServerDash. For the short version, see [Getting started](getting-started.md).
 
-## One command
+**On this page:** [Which one to pick](#which-one-to-pick) · [Docker](#docker) · [Podman](#podman) · [Native](#native) · [Setting up in the browser](#setting-up-in-the-browser) · [Installer options](#installer-options) · [Docker Compose by hand](#docker-compose-by-hand) · [Extra access for containers](#extra-access-for-containers) · [SELinux](#selinux)
 
-On a bare server, one command does everything:
+## Which one to pick
+
+| | Docker or Podman | Native |
+| --- | --- | --- |
+| Runs as | A container | One program, as a systemd service |
+| Dashboard, containers, workflows, alerts | ✅ | ✅ |
+| systemd services and system logs | ❌ | ✅ |
+| [ServerDash Containers](containers.md#serverdash-containers) | ❌ | ✅ with Docker or Podman |
+| [Remote browser](browser.md) | ❌ | ✅ |
+| Scripts and workflow commands run | Inside the container | On the server itself |
+| Host shell | Can look, but not change files | Full control |
+| Projects for workflows | Have to be [mounted](#folders-for-workflows) | Just work |
+| Update button | Needs [one mount](#update-from-the-dashboard) | Just works |
+| Data is in | The `serverdash-data` volume | `/var/lib/serverdash` |
+
+If you want ServerDash to manage the server itself, pick **native**. If you mostly want to watch it and control containers, either works.
+
+Whichever you pick, ServerDash has full control of the server. See [Security](security.md).
+
+## Docker
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/BlacklinkLLC/ServerDash/main/install.sh | sudo bash
 ```
 
-The script installs Docker if it's missing (or Podman, with `--runtime podman`), clones ServerDash to `/opt/serverdash`, builds the image, and runs it as a systemd service. Check on it with `systemctl status serverdash`.
+The installer:
 
-It's safe to re-run, which also upgrades an existing install. Run `install.sh --help` for the full list of options: `--dir`, `--public-host`, `--port`, `--branch`, and `--no-start`.
+1. installs Docker if it's missing
+2. downloads ServerDash to `/opt/serverdash` and writes its settings to `.env` there
+3. builds the image, which takes a few minutes the first time
+4. runs it as the `serverdash` systemd service, so it starts with the server
+5. creates the first admin account and prints its password once
+6. adds the [`serverdash` command](command-line.md)
 
-## Setting up in the browser
+It's safe to run again. That updates an existing install and keeps its settings and data.
 
-Add `--web-setup` (or choose **In your browser** in the interactive installer) to install with defaults and finish on a web page instead of the terminal:
+Without a terminal, for example in cron or CI, it doesn't ask anything. Add `--yes` to skip the questions in a terminal too.
+
+## Podman
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/BlacklinkLLC/ServerDash/main/install.sh | sudo bash -s -- --web-setup
+curl -fsSL https://raw.githubusercontent.com/BlacklinkLLC/ServerDash/main/install.sh | sudo bash -s -- --runtime podman
 ```
 
-The installer prints the dashboard address and a one-time **setup code**. The setup screen asks for that code before it creates the admin account, so nobody who reaches the page first can take over the server. It then walks through branding (name, accent color, theme) and the server's [cluster](clusters.md) role. Lost the code? Run `sudo serverdash setup-code`. Without the installer, set `SERVERDASH_SETUP_CODE` yourself to get the same protection.
+ServerDash talks to Podman the same way as to Docker, but the container expects Docker's socket. If your system has no `/var/run/docker.sock`, open `docker-compose.yml` in the install folder and change this line:
 
-## Without Docker (native install)
+```yaml
+# from
+- /var/run/docker.sock:/var/run/docker.sock
+# to
+- /run/podman/podman.sock:/var/run/docker.sock
+```
 
-ServerDash can also run directly on the host, with no container runtime:
+Then run `sudo serverdash restart`. On many systems, installing the `podman-docker` package creates that path for you instead.
+
+`/run/podman/podman.sock` shows the containers of root. For the containers of one user, use `/run/user/<their user ID>/podman/podman.sock`.
+
+## Native
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/BlacklinkLLC/ServerDash/main/install.sh | sudo bash -s -- --runtime native
 ```
 
-The interactive installer offers the same choice under "How should ServerDash run?". A native install:
+No container runtime is needed. The installer builds ServerDash from source and runs it as one systemd service.
 
-- builds ServerDash from source with `scripts/build-native.sh`. It uses the system's Go and Node if they're new enough (Go 1.21+, Node 20.19+/22.12+), and otherwise downloads official toolchains into `/usr/local/lib/serverdash-toolchain`, used only for building
-- runs as one process: the Go binary (`bin/serverdash`) serves both the API and the dashboard, so Node isn't needed at runtime
-- runs as the `serverdash` systemd service, reading settings from the same `.env` file and storing data in `/var/lib/serverdash`
-- turns on **Tools → Services** (start, stop, restart, enable, or disable systemd services and read their logs) and **Tools → System logs** (search and filter the system journal)
+- **Building** uses your Go (1.21 or newer) and Node (20.19, 22.12 or newer). If they're missing or too old, it downloads its own copies to `/usr/local/lib/serverdash-toolchain`. Only the build uses those.
+- **Running** needs neither, except that the [remote browser](browser.md) uses Node.
+- **Docker and Podman** still work if one is installed. For Podman, run `sudo serverdash config set DOCKER_HOST unix:///run/podman/podman.sock`.
 
-Containers still work if Docker or Podman is installed. Native installs also unlock **ServerDash Containers**, which keep container definitions in ServerDash's own database and can deploy, restart, and roll them back. Without a container runtime, the container sections are simply hidden. `serverdash logs` follows the journal and `serverdash update` rebuilds and restarts; if the service fails to start, run `sudo ./fix.sh` from the checkout for the interactive ServerDash Doctor repair flow. Re-running the installer on an existing native install keeps it native, and switching an existing container install to `--runtime native` stops the old container first; the `serverdash-data` volume isn't migrated automatically.
+**Switching from a container install to native:** run the command above. It stops the old container first. Your data stays in the old volume and isn't moved, so [copy it over](maintenance.md#move-from-a-container-to-a-native-install) if you want to keep it.
 
-To run it by hand without the installer:
+## Setting up in the browser
+
+To choose your account, name and theme on a web page instead of in the terminal, add `--web-setup`:
 
 ```sh
-scripts/build-native.sh
-SERVERDASH_WEB_DIR=$PWD/web/dist SERVERDASH_PORT=9900 SERVERDASH_DB_PATH=/var/lib/serverdash/serverdash.db sudo -E bin/serverdash
+curl -fsSL https://raw.githubusercontent.com/BlacklinkLLC/ServerDash/main/install.sh | sudo bash -s -- --web-setup
 ```
 
-## Configuration
+The installer prints the address and a one-time **setup code**. The page asks for that code before it creates the admin account, so nobody who finds the page first can take over the server. Lost it? Run `sudo serverdash setup-code`.
 
-`docker-compose.yml` is set up for the common case. Here is what it does and what you may need to change.
+## Installer options
 
-**Container runtime.** It mounts the Docker socket. To manage Podman instead, swap in Podman's socket and set `SERVERDASH_DOCKER_HOST`. It also works unmodified with `podman-compose` and Podman's rootless socket.
+Put options after `bash -s --`, or after `sudo ./install.sh` in a checkout.
 
-**Host metrics.** The host's `/proc`, `/sys`, and root filesystem are bind-mounted read-only so the numbers reflect the real machine, not the container's own view. `pid: host` and the `/rootfs` mount are both required. The comments in the file explain why.
-
-**Kubernetes.** The kubeconfig mount is commented out. To enable the Kubernetes tab, uncomment it and set `SERVERDASH_KUBECONFIG=/kubeconfig` in `.env`.
-- On SELinux-enforcing hosts (Fedora, RHEL, CentOS), add `:Z` to the mount, or the container can't read the file even as root.
-- For a local minikube or kind cluster, also set `network_mode: host`, because their kubeconfigs point at the host's loopback address. A remote cluster with embedded certs and a real endpoint doesn't need this.
-
-**Workflows and self-update.** These need extra filesystem access, covered in [Workflows](workflows.md) and [Self-update](#self-update).
-
-## Data persistence
-
-Everything ServerDash stores (users, sessions, nicknames, settings and branding, user preferences, managed container definitions and deploy history, scripts, workflows, and metrics history, and alert settings) lives in one SQLite file at `SERVERDASH_DB_PATH`, which defaults to `/data/serverdash.db` inside the container. Uploaded logos, icons and backgrounds are stored next to it under `SERVERDASH_DATA_DIR`, which defaults to the same `/data`.
-
-`docker-compose.yml` keeps `/data` in a named volume, `serverdash-data`. Like any Docker volume, it survives `docker compose up -d --build`, image rebuilds, and `docker compose down` (without `-v`). Your data is lost only if you delete the volume or run ServerDash another way, such as plain `docker run`, without mounting a persistent path at `/data`.
-
-At startup, ServerDash logs exactly where it is storing data, with a loud warning if it is about to use the non-persistent default. If something seems to have reset, check `docker logs`.
-
-## Metrics history
-
-ServerDash saves CPU, memory, load, network, disk activity, and disk space every 30 seconds, so the dashboard's charts survive restarts. After each hour it also saves that hour's averages. Detailed samples are deleted after 7 days and hourly averages after 90. To change that, set these in `.env` and restart:
-
-| Setting | Default | Allowed |
+| Option | What it does | Default |
 | --- | --- | --- |
-| `SERVERDASH_HISTORY_DETAILED_DAYS` | `7` | 1 to 90 |
-| `SERVERDASH_HISTORY_HOURLY_DAYS` | `90` | 1 to 3650 |
+| `--runtime docker\|podman\|native` | How ServerDash runs | What's already installed, else `docker` |
+| `--dir PATH` | Where to install | `/opt/serverdash` |
+| `--public-host HOST` | The name you open the dashboard at | `localhost` |
+| `--port PORT` | The dashboard's port | `9900` |
+| `--branch NAME` | Git branch or tag to install | `main` |
+| `--admin-user NAME` | First admin's username | `admin` |
+| `--admin-password PASS` | First admin's password. Other users on the server can see it while the installer runs, so set `SERVERDASH_ADMIN_PASSWORD` instead | A random one, shown once |
+| `--no-admin` | Don't create an account. The first person to open the page does | |
+| `--web-setup` | Finish [in the browser](#setting-up-in-the-browser) | |
+| `--no-start` | Install without starting | |
+| `--uninstall` | [Remove ServerDash](maintenance.md#uninstall). Add `--keep-data` to keep the data | |
+| `-y`, `--yes` | Don't ask anything | |
 
-The switch on each chart covers 1 hour, 24 hours, or 7 days. Longer periods are available from the API: `GET /api/system/history?range=30d` or `range=90d`.
+> [!WARNING]
+> With `--no-admin`, whoever opens the page first becomes the admin. Use `--web-setup` if others can reach the server.
 
-If you've customized your dashboard layout, the two disk charts start hidden. Turn them on under **Preferences**.
+## Docker Compose by hand
 
-## Self-update
+Without the installer:
 
-Admin → Updates compares the version that's running with the latest one in its git remote. If something new is available, one click pulls and redeploys it.
+```sh
+git clone https://github.com/BlacklinkLLC/ServerDash.git
+cd ServerDash
+cp .env.example .env
+echo "SERVERDASH_SETUP_CODE=$(openssl rand -hex 8)" >> .env
+docker compose up -d --build
+```
 
-**Native installs** need no setup: ServerDash finds its git checkout by itself.
+Open `http://<your server>:9900`. The page asks for the setup code, which is on the last line of `.env`.
 
-**Containers** need the checkout mounted at the same path as on the host. Admin → Updates shows the exact line to add to `docker-compose.yml`. Set `SERVERDASH_INSTALL_DIR` only if ServerDash can't find the folder. This is the same requirement as the workflow git blocks, and the same `:Z` note applies on SELinux hosts.
+### Change the Compose file safely
 
-Unlike those workflow blocks, self-update does not need `security_opt: label=disable`. The `git pull` runs directly in ServerDash's container, but the `docker compose up -d --build` runs in a separate, short-lived helper container. That helper is started with `docker run -d` from the image ServerDash is already running, so nothing extra needs pulling. It is unconfined on its own and exits once the rebuild has been handed off.
+Put your changes in a file called `docker-compose.override.yml`, next to `docker-compose.yml`. Docker Compose reads both. If you edit `docker-compose.yml` itself, an update that changes the same file stops with an error.
 
-Your data is unaffected either way. See [Data persistence](#data-persistence).
+Apply changes with `docker compose up -d`, or `sudo serverdash restart` if you used the installer.
+
+## Extra access for containers
+
+A container only sees what it's given. The examples below go in `docker-compose.override.yml`. If you use more than one, merge them under the same `serverdash:` and `volumes:`.
+
+### Kubernetes
+
+```yaml
+services:
+  serverdash:
+    volumes:
+      - /root/.kube/config:/kubeconfig:ro
+```
+
+Then set `SERVERDASH_KUBECONFIG=/kubeconfig` in `.env`. For a local minikube or kind cluster, also add `network_mode: host`, because their addresses only work on the host itself.
+
+Native installs use root's own `~/.kube/config`, or the file in `SERVERDASH_KUBECONFIG`. They need `kubectl` installed.
+
+### Folders for workflows
+
+A workflow can only use a project folder the container can open, at the **same path** as on the server:
+
+```yaml
+services:
+  serverdash:
+    volumes:
+      - /opt:/opt
+```
+
+Don't mount `/tmp`: Docker may see a different `/tmp` than you do.
+
+### Update from the dashboard
+
+**Admin → Updates** needs ServerDash's own folder, also at the same path:
+
+```yaml
+services:
+  serverdash:
+    volumes:
+      - /opt/serverdash:/opt/serverdash
+```
+
+If that page can't open the folder, it shows the exact line for your server. `sudo serverdash update` works without this.
+
+## SELinux
+
+This applies to Fedora, RHEL, CentOS and similar systems, when SELinux is on. Native installs need nothing extra: the installer sets the labels.
+
+For container installs:
+
+- **Extra folders you mount** need `:Z` at the end, such as `/root/.kube/config:/kubeconfig:ro,Z`. Without it, the container can't read them, not even as root. Never put `:Z` on a system folder such as `/`, `/etc` or `/home`: it changes the labels of everything inside.
+- **Git pull and Rebuild & run blocks** need more. SELinux also stops the `git` and `docker` programs inside a container from using Docker's socket. To allow it, add this to the override file:
+
+  ```yaml
+  services:
+    serverdash:
+      security_opt:
+        - label=disable
+  ```
+
+  This removes the protection SELinux gives this container, so only add it if you use those blocks.
+
+The dashboard's own container buttons and self-update work without that second step.
+
 
 ---
 
-[← Back to the README](../README.md)
+[← All guides](README.md)
