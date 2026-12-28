@@ -51,11 +51,13 @@ exec env -i "PATH=$PATH" "${vars[@]}" "$@"
 		return Progress{}
 	}
 	// GIT_TEST_ASSUME_DIFFERENT_OWNER makes git act as if the checkout
-	// belongs to someone else.
-	if out, err := exec.Command("env", "GIT_TEST_ASSUME_DIFFERENT_OWNER=1", "git", "-C", dir, "log").CombinedOutput(); err == nil || !strings.Contains(string(out), "dubious ownership") {
+	// belongs to someone else. This machine's own settings are left out,
+	// because they may trust every directory, as they do on GitHub.
+	strict := []string{"GIT_TEST_ASSUME_DIFFERENT_OWNER=1", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null"}
+	if out, err := exec.Command("env", append(strict, "git", "-C", dir, "log")...).CombinedOutput(); err == nil || !strings.Contains(string(out), "dubious ownership") {
 		t.Fatalf("this wouldn't notice the problem: %v %s", err, out)
 	}
-	if p := run(`export GIT_TEST_ASSUME_DIFFERENT_OWNER=1; git -C "$1" log && go env GOCACHE GOMODCACHE && test -d "$HOME"`); p.Failed {
+	if p := run("export " + strings.Join(strict, " ") + `; git -C "$1" log && go env GOCACHE GOMODCACHE && test -d "$HOME"`); p.Failed {
 		t.Errorf("failed: %q", p.Log)
 	}
 	if p := run("exit 3"); !p.Failed || !slices.Contains(p.Log, "the reason") {
