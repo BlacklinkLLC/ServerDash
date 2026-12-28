@@ -141,7 +141,7 @@
 								<div class="actions">
 									{#if can('kubernetes.manage')}
 										<button class="btn subtle" disabled={pending.has(p.namespace + '/' + p.name)} onclick={() => run(p.namespace + '/' + p.name, () => api.restartPod(p.namespace, p.name, selectedContext))}><Icon name="Refresh" size={13} /> Restart</button>
-										<button class="btn subtle" disabled={pending.has(p.namespace + '/' + p.name)} onclick={() => run(p.namespace + '/' + p.name, () => api.deletePod(p.namespace, p.name, selectedContext))}><Icon name="Trash" size={13} /> Delete</button>
+										<button class="btn subtle" disabled={pending.has(p.namespace + '/' + p.name)} onclick={() => confirm(`Delete pod ${p.name}? If a deployment manages it, a new one takes its place. Otherwise it's gone.`) && run(p.namespace + '/' + p.name, () => api.deletePod(p.namespace, p.name, selectedContext))}><Icon name="Trash" size={13} /> Delete</button>
 									{/if}
 									{#if can('kubernetes.logs')}
 										<button class="btn subtle" onclick={() => (logsFor = p)}><Icon name="Document" size={13} /> Logs</button>

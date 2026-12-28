@@ -28,7 +28,8 @@ This restarts ServerDash for you. If you edit the file by hand, run `sudo server
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `SERVERDASH_DOCKER_HOST` 📦 | Docker's socket | The Docker or Podman socket, such as `unix:///run/podman/podman.sock`. If a native install has no value, it looks for Docker first and then Podman |
+| `SERVERDASH_DOCKER_SOCKET` 📦 | `/var/run/docker.sock` | Container installs: where the Docker or Podman socket is on the server. The installer sets it for Podman |
+| `SERVERDASH_DOCKER_HOST` 📦 | Found by itself | Native installs: the socket to use, such as `unix:///run/podman/podman.sock`. Without a value, ServerDash looks for Docker first and then Podman |
 | `SERVERDASH_COMPOSE_CMD` 📦 | `docker compose` | What **Rebuild & run** and self-update run. Use `podman-compose` if that's what you have |
 | `SERVERDASH_KUBECONFIG` 📦 | `kubectl`'s own | Path to a kubeconfig file |
 
@@ -46,7 +47,7 @@ A value outside the range is ignored, and the log says so.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `SERVERDASH_TRUSTED_PROXIES` 📦 | | Addresses or ranges of your own proxies, separated by commas. The audit log then shows visitors instead of the proxy. See [HTTPS and remote access](https.md#show-the-right-address-in-the-audit-log) |
+| `SERVERDASH_TRUSTED_PROXIES` 📦 | | Addresses or ranges of your own proxies, separated by commas. The audit log then shows visitors instead of the proxy, and the limit on wrong passwords counts them apart. See [HTTPS and remote access](https.md#show-the-right-address-in-the-audit-log) |
 
 ## Single sign-on
 

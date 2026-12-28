@@ -48,10 +48,16 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
+	guess := "setup " + s.guessAddress(r)
+	if wait, ok := s.guesses.try(guess, guessesPerName); !ok {
+		tooManyGuesses(w, r, wait)
+		return
+	}
 	if s.cfg.SetupCode != "" && !cluster.SecretsEqual(normalizeCode(req.SetupCode), normalizeCode(s.cfg.SetupCode)) {
 		writeError(w, http.StatusForbidden, errors.New("that setup code isn't right; it was shown when ServerDash was installed (run `serverdash setup-code` to see it again)"))
 		return
 	}
+	s.guesses.right(guess)
 	if err := validateCredentials(req.Username, req.Password); err != nil {
 		writeError(w, http.StatusBadRequest, err)
 		return
@@ -80,9 +86,22 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, err := s.store.VerifyPassword(r.Context(), req.Username, req.Password)
 	entry := auditOf(r)
 	entry.Detail = "password"
+	address := "sign-in " + s.guessAddress(r)
+	account := address + " " + req.Username[:min(len(req.Username), 100)]
+	wait, ok := s.guesses.try(account, guessesPerName)
+	if ok {
+		wait, ok = s.guesses.try(address, guessesPerAddress)
+	}
+	if !ok {
+		if s.usernameExists(r.Context(), req.Username) {
+			entry.Target = req.Username
+		}
+		tooManyGuesses(w, r, wait)
+		return
+	}
+	user, err := s.store.VerifyPassword(r.Context(), req.Username, req.Password)
 	if err != nil {
 		// People sometimes type their password in the username box, so a
 		// name is only recorded if it belongs to an account.
@@ -94,6 +113,8 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	s.guesses.forget(account)
+	s.guesses.right(address)
 	entry.User, entry.Role = user.Username, string(user.Role)
 
 	sess, err := s.store.CreateSession(r.Context(), user.ID)

@@ -36,6 +36,7 @@ Everything is JSON. When something fails, the body says why:
 | `401` | Not signed in |
 | `403` | Signed in, but not allowed |
 | `404` | Doesn't exist |
+| `429` | Too many wrong passwords. `Retry-After` says how many seconds to wait |
 | `409` | Doesn't fit the current state, such as starting a workflow that's turned off |
 
 ## Examples

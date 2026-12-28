@@ -22,7 +22,7 @@ In a terminal, the installer asks how ServerDash should run:
 | Choice | Pick it when |
 | --- | --- |
 | **Docker** | You already use Docker, or aren't sure |
-| **Podman** | You use Podman instead of Docker. It needs [one extra step](install.md#podman) |
+| **Podman** | You use [Podman](install.md#podman) instead of Docker |
 | **Native** | You want to manage systemd services and system logs too, or don't want containers |
 
 You can switch later. See [Install](install.md) for what each one does.

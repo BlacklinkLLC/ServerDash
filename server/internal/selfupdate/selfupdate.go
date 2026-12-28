@@ -214,7 +214,9 @@ func CheckStatus(ctx context.Context, dir string) Status {
 // launched as a transient systemd unit instead of a sibling container,
 // for the same reason: it restarts serverdash.service, which would
 // otherwise kill it as a child of this process.
-func Apply(ctx context.Context, dir string, composeCmd, nativeCmd []string) error {
+//
+// socket is where the container runtime's socket is on the host.
+func Apply(ctx context.Context, dir, socket string, composeCmd, nativeCmd []string) error {
 	if dir == "" {
 		return fmt.Errorf("self-update isn't configured (ServerDash doesn't know where its git checkout is)")
 	}
@@ -247,7 +249,7 @@ func Apply(ctx context.Context, dir string, composeCmd, nativeCmd []string) erro
 		// ServerDash's own long-running one), which exists for seconds and
 		// only to run this exact privileged rebuild.
 		"--security-opt", "label=disable",
-		"-v", "/var/run/docker.sock:/var/run/docker.sock",
+		"-v", socket+":/var/run/docker.sock",
 		"-v", dir+":"+dir,
 		"-w", dir,
 		"--entrypoint", "sh",

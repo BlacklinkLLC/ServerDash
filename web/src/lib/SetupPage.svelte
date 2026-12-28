@@ -144,7 +144,7 @@
 				</form>
 			{:else if step === 1}
 				<form onsubmit={submitLook}>
-					<p class="hint">Make it yours. Everything here can be changed later under Admin → Appearance.</p>
+					<p class="hint">Make it yours. Everything here can be changed later under Admin → Branding and Admin → Default look.</p>
 					<label>Name<input bind:value={appName} maxlength="60" required /></label>
 					<label>
 						Accent color

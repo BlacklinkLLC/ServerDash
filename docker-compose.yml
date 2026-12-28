@@ -15,6 +15,8 @@ services:
     environment:
       SERVERDASH_PUBLIC_HOST: "${SERVERDASH_PUBLIC_HOST:-localhost}"
       SERVERDASH_DOCKER_HOST: "${SERVERDASH_DOCKER_HOST:-unix:///var/run/docker.sock}"
+      # Which socket the mount below uses. Self-update needs to know too.
+      SERVERDASH_DOCKER_SOCKET: "${SERVERDASH_DOCKER_SOCKET:-/var/run/docker.sock}"
       HOST_PROC: /host/proc
       HOST_SYS: /host/sys
       SERVERDASH_HOST_ROOT: /rootfs
@@ -47,11 +49,10 @@ services:
       # Users, sessions, nicknames, automation rules, and scripts (SQLite).
       - serverdash-data:/data
       # Full control over every container on the host — equivalent to root.
-      # For Podman, point this at its socket instead (e.g.
-      # /run/user/1000/podman/podman.sock) and update SERVERDASH_DOCKER_HOST
-      # to match. Not mounted read-only: starting/stopping containers needs
-      # a writable connection to the socket.
-      - /var/run/docker.sock:/var/run/docker.sock
+      # For Podman, set SERVERDASH_DOCKER_SOCKET in .env to its socket; the
+      # installer does that by itself. Not mounted read-only: starting and
+      # stopping containers needs a writable connection to the socket.
+      - ${SERVERDASH_DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
       # Host metrics (CPU/mem/load): gopsutil reads these via HOST_PROC/
       # HOST_SYS above instead of the container's own /proc, /sys.
       - /proc:/host/proc:ro

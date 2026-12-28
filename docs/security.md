@@ -9,7 +9,7 @@ ServerDash can control the whole server. Installed natively, it runs as root. In
 ## What you should do
 
 1. **Use HTTPS,** and don't open the port to the internet. See [HTTPS and remote access](https.md).
-2. **Put a second lock in front** if it's reachable from outside: a VPN, or Cloudflare Access. ServerDash doesn't limit password guesses and has no two-factor sign-in of its own. Your [single sign-on](access.md#single-sign-on) provider can add that.
+2. **Put a second lock in front** if it's reachable from outside: a VPN, or Cloudflare Access. ServerDash has no two-factor sign-in of its own. Your [single sign-on](access.md#single-sign-on) provider can add that.
 3. **Use a long, unique password** for every admin.
 4. **Give people their own account,** with the smallest [role](access.md#roles) that works.
 5. **Look twice at powerful permissions.** The Roles page marks the ones that can lead to control of the server, such as terminals, scripts and creating containers.
@@ -21,6 +21,7 @@ ServerDash can control the whole server. Installed natively, it runs as root. In
 | | |
 | --- | --- |
 | **Passwords** | Stored as bcrypt hashes. At least 8 characters |
+| **Password guesses** | After 10 wrong passwords for an account, the address they came from has to wait up to 15 minutes. People who are signed in, or who sign in from elsewhere, don't notice |
 | **Sessions** | Last 7 days. The cookie can't be read by scripts, and is sent over HTTPS only when you use HTTPS |
 | **Permissions** | Checked on the server for every request, not only hidden in the page. A changed role works at once, also for people who are signed in |
 | **Other websites** | Can't make changes through your browser: requests from other sites are blocked |

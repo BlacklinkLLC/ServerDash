@@ -48,18 +48,13 @@ Without a terminal, for example in cron or CI, it doesn't ask anything. Add `--y
 curl -fsSL https://raw.githubusercontent.com/BlacklinkLLC/ServerDash/main/install.sh | sudo bash -s -- --runtime podman
 ```
 
-ServerDash talks to Podman the same way as to Docker, but the container expects Docker's socket. If your system has no `/var/run/docker.sock`, open `docker-compose.yml` in the install folder and change this line:
+The installer turns on Podman's socket and points ServerDash at it, with `SERVERDASH_DOCKER_SOCKET` in `.env`. That shows the containers of root. For the containers of one user, set it to their socket instead and run `sudo serverdash restart`:
 
-```yaml
-# from
-- /var/run/docker.sock:/var/run/docker.sock
-# to
-- /run/podman/podman.sock:/var/run/docker.sock
+```sh
+SERVERDASH_DOCKER_SOCKET=/run/user/<their user ID>/podman/podman.sock
 ```
 
-Then run `sudo serverdash restart`. On many systems, installing the `podman-docker` package creates that path for you instead.
-
-`/run/podman/podman.sock` shows the containers of root. For the containers of one user, use `/run/user/<their user ID>/podman/podman.sock`.
+**Installed before this was automatic?** If no containers show up, run the installer again. If you changed the socket line in `docker-compose.yml` by hand, undo that first with `git checkout docker-compose.yml`.
 
 ## Native
 

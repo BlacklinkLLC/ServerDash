@@ -15,6 +15,9 @@ type Config struct {
 	// DockerHost is the Docker/Podman Engine API socket to connect to.
 	// Podman's socket is API-compatible with Docker's, so the same client works for both.
 	DockerHost string
+	// DockerSocket is where that socket is on the host, when ServerDash runs
+	// in a container that has it mounted. Self-update mounts it again.
+	DockerSocket string
 	// PublicHost is the externally reachable hostname the dashboard is served from,
 	// used for CORS allow-listing and links generated in API responses.
 	PublicHost string
@@ -78,19 +81,20 @@ func Load() Config {
 	exe, _ := os.Executable()
 	checkout := nativeCheckout(exe)
 	return Config{
-		ListenAddr: listenAddr(),
-		DockerHost: resolveDockerHost(),
-		PublicHost: getEnv("SERVERDASH_PUBLIC_HOST", ""),
-		HostRoot:   getEnv("SERVERDASH_HOST_ROOT", ""),
-		DBPath:     dbPath,
-		Kubeconfig: getEnv("SERVERDASH_KUBECONFIG", ""),
-		DataDir:    getEnv("SERVERDASH_DATA_DIR", filepath.Dir(dbPath)),
-		ComposeCmd: strings.Fields(getEnv("SERVERDASH_COMPOSE_CMD", "docker compose")),
-		InstallDir: getEnv("SERVERDASH_INSTALL_DIR", checkout),
-		WebDir:     getEnv("SERVERDASH_WEB_DIR", ""),
-		UpdateCmd:  strings.Fields(getEnv("SERVERDASH_UPDATE_CMD", defaultUpdateCmd(checkout))),
-		SetupCode:  takeSecretEnv("SERVERDASH_SETUP_CODE"),
-		PluginsDir: getEnv("SERVERDASH_PLUGINS_DIR", defaultPluginsDir()),
+		ListenAddr:   listenAddr(),
+		DockerHost:   resolveDockerHost(),
+		DockerSocket: getEnv("SERVERDASH_DOCKER_SOCKET", "/var/run/docker.sock"),
+		PublicHost:   getEnv("SERVERDASH_PUBLIC_HOST", ""),
+		HostRoot:     getEnv("SERVERDASH_HOST_ROOT", ""),
+		DBPath:       dbPath,
+		Kubeconfig:   getEnv("SERVERDASH_KUBECONFIG", ""),
+		DataDir:      getEnv("SERVERDASH_DATA_DIR", filepath.Dir(dbPath)),
+		ComposeCmd:   strings.Fields(getEnv("SERVERDASH_COMPOSE_CMD", "docker compose")),
+		InstallDir:   getEnv("SERVERDASH_INSTALL_DIR", checkout),
+		WebDir:       getEnv("SERVERDASH_WEB_DIR", ""),
+		UpdateCmd:    strings.Fields(getEnv("SERVERDASH_UPDATE_CMD", defaultUpdateCmd(checkout))),
+		SetupCode:    takeSecretEnv("SERVERDASH_SETUP_CODE"),
+		PluginsDir:   getEnv("SERVERDASH_PLUGINS_DIR", defaultPluginsDir()),
 
 		HistoryDetailedDays: getEnvInt("SERVERDASH_HISTORY_DETAILED_DAYS", 7, 1, 90),
 		HistoryHourlyDays:   getEnvInt("SERVERDASH_HISTORY_HOURLY_DAYS", 90, 1, 3650),

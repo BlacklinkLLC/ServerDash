@@ -34,7 +34,7 @@ func (s *Server) handleApplyUpdate(w http.ResponseWriter, r *http.Request) {
 	if !found {
 		dir = ""
 	}
-	if err := selfupdate.Apply(r.Context(), dir, s.cfg.ComposeCmd, s.cfg.UpdateCmd); err != nil {
+	if err := selfupdate.Apply(r.Context(), dir, s.cfg.DockerSocket, s.cfg.ComposeCmd, s.cfg.UpdateCmd); err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}

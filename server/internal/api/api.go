@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"net/netip"
+	"strings"
 	"sync"
 	"time"
 
@@ -39,6 +40,7 @@ type Server struct {
 
 	routes         *auditedMux
 	anon           anonLimit
+	guesses        guessLimit
 	accessSeen     sync.Map // identity -> when its sign-in was last logged
 	avatarSeen     sync.Map // user id -> when their picture was last fetched
 	trustedProxies []netip.Prefix
@@ -305,8 +307,18 @@ func withLogging(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		next.ServeHTTP(w, r)
-		log.Printf("%s %s %s", r.Method, r.URL.Path, time.Since(start))
+		log.Printf("%s %s %s", r.Method, loggedPath(r.URL.Path), time.Since(start))
 	})
+}
+
+// loggedPath leaves out a webhook's token: whoever reads the log could
+// otherwise start the workflow. Anything after the prefix goes, however many
+// slashes someone put in front.
+func loggedPath(p string) string {
+	if before, _, ok := strings.Cut(p, "/hooks/"); ok {
+		return before + "/hooks/…"
+	}
+	return p
 }
 
 // withCORS allows the web dashboard's origin (its public hostname, over

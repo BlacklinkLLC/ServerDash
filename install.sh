@@ -643,11 +643,19 @@ configure_env() {
 		echo "Wrote a one-time setup code for the browser setup screen"
 	fi
 	if [ "$RUNTIME" = podman ]; then
-		# docker-compose.yml assumes Docker's socket path; point it at root
-		# Podman's socket, since the systemd service below runs as root.
-		if ! grep -q '^SERVERDASH_DOCKER_HOST=' .env; then
-			echo 'SERVERDASH_DOCKER_HOST=unix:///run/podman/podman.sock' >>.env
+		# Root Podman's socket, since the systemd service below runs as root.
+		# docker-compose.yml mounts it where Docker's would be, so inside the
+		# container the address stays the same.
+		if ! grep -q '^SERVERDASH_DOCKER_SOCKET=.' .env; then
+			set_env_key SERVERDASH_DOCKER_SOCKET /run/podman/podman.sock
+			echo "Using Podman's socket"
 		fi
+		# Written by older installers, but it isn't a path in the container.
+		if grep -q '^SERVERDASH_DOCKER_HOST=unix:///run/podman/podman.sock$' .env && grep -q 'SERVERDASH_DOCKER_SOCKET' docker-compose.yml; then
+			set_env_key SERVERDASH_DOCKER_HOST ""
+		fi
+	elif [ "$RUNTIME" = docker ] && grep -q '^SERVERDASH_DOCKER_SOCKET=/run/podman/podman.sock$' .env; then
+		set_env_key SERVERDASH_DOCKER_SOCKET "" # it ran on Podman before
 	fi
 }
 

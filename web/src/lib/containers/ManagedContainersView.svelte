@@ -39,6 +39,12 @@
 		}
 	}
 
+	function remove(item) {
+		const name = item.adopted ? item.name : `sd-${item.name}`;
+		if (!confirm(`Delete ${item.name}? This stops and removes the container ${name}, along with its definition and history here. Its image and named volumes stay.`)) return;
+		run(item.id, () => api.deleteManagedContainer(item.id));
+	}
+
 	async function save(spec) {
 		if (editing) await api.updateManagedContainer(editing.id, spec);
 		else await api.createManagedContainer(spec);
@@ -134,7 +140,7 @@
 									<button class="btn subtle" onclick={() => beginEdit(item)}><Icon name="Edit" size={13} /> Edit</button>
 								{/if}
 								{#if can('containers.delete')}
-									<button class="btn danger" disabled={busy === item.id} onclick={() => run(item.id, () => api.deleteManagedContainer(item.id))}><Icon name="Trash" size={13} /> Delete</button>
+									<button class="btn danger" disabled={busy === item.id} onclick={() => remove(item)}><Icon name="Trash" size={13} /> Delete</button>
 								{/if}
 							</div>
 						</td>

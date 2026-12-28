@@ -40,6 +40,8 @@ sudo docker compose exec serverdash sqlite3 /data/serverdash.db \
   "UPDATE users SET password_hash = '$HASH' WHERE username = 'admin';"
 ```
 
+**"too many tries".** After 10 wrong passwords for one account, or 50 in total, your address has to wait up to 15 minutes. To skip the wait, run `sudo serverdash restart`. If this happens to everyone at once, someone may be guessing: look in the audit log, and set [`SERVERDASH_TRUSTED_PROXIES`](configuration.md#behind-a-proxy) if you use a proxy, so ServerDash can tell visitors apart.
+
 **I sign in and get the sign-in page again.** Open the `https://` address, not `http://`. Behind an HTTPS proxy, the browser only keeps the sign-in over HTTPS.
 
 **The setup page wants a code.** Run `sudo serverdash setup-code`.
@@ -50,7 +52,7 @@ sudo docker compose exec serverdash sqlite3 /data/serverdash.db \
 
 **No containers are shown, or the Containers page is missing.** ServerDash can't reach Docker or Podman.
 - Is it running? `sudo systemctl status docker`
-- Podman in a container install needs [one changed line](install.md#podman).
+- Podman in a container install: `SERVERDASH_DOCKER_SOCKET` in `.env` has to be [Podman's socket](install.md#podman).
 - Podman on a native install: `sudo systemctl enable --now podman.socket`, then `sudo serverdash config set DOCKER_HOST unix:///run/podman/podman.sock`
 - Your role may not include seeing containers. Ask an admin.
 
