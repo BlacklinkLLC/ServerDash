@@ -41,6 +41,7 @@ type Server struct {
 	routes         *auditedMux
 	anon           anonLimit
 	guesses        guessLimit
+	steps          steps
 	accessSeen     sync.Map // identity -> when its sign-in was last logged
 	avatarSeen     sync.Map // user id -> when their picture was last fetched
 	trustedProxies []netip.Prefix
@@ -89,6 +90,7 @@ var publicPaths = map[string]bool{
 	"GET /api/setup/status":           true,
 	"POST /api/setup":                 true,
 	"POST /api/auth/login":            true,
+	"POST /api/auth/two-step":         true,
 	"GET /api/settings":               true,
 	"GET /api/branding/logo":          true,
 	"GET /api/branding/logo-light":    true,
@@ -113,6 +115,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/setup/status", public, s.handleSetupStatus)
 	mux.HandleFunc("POST /api/setup", public, s.handleSetup)
 	mux.HandleFunc("POST /api/auth/login", public, s.handleLogin)
+	mux.HandleFunc("POST /api/auth/two-step", public, s.handleSecondStep)
 	mux.HandleFunc("POST /api/auth/logout", anyUser, s.handleLogout)
 	mux.HandleFunc("GET /api/auth/me", anyUser, s.handleMe)
 	mux.HandleFunc("GET /api/auth/providers", public, s.handleAuthProviders)
@@ -132,6 +135,20 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("PUT /api/users/{id}/role", store.PermUsersManage, s.handleSetUserRole)
 	mux.HandleFunc("PUT /api/users/{id}/password", store.PermUsersManage, s.handleSetUserPassword)
 	mux.HandleFunc("DELETE /api/users/{id}", store.PermUsersManage, s.handleDeleteUser)
+	mux.HandleFunc("DELETE /api/users/{id}/sessions", store.PermUsersManage, s.handleEndUserSessions)
+	mux.HandleFunc("DELETE /api/users/{id}/two-step", store.PermUsersManage, s.handleRemoveUserTwoStep)
+
+	// --- Your own sign-in: devices and the second step ---
+	mux.HandleFunc("GET /api/profile/sessions", anyUser, s.handleListSessions)
+	mux.HandleFunc("DELETE /api/profile/sessions", anyUser, s.handleEndOtherSessions)
+	mux.HandleFunc("DELETE /api/profile/sessions/{id}", anyUser, s.handleEndSession)
+	mux.HandleFunc("GET /api/profile/two-step", anyUser, s.handleGetTwoStep)
+	mux.HandleFunc("POST /api/profile/two-step/app", anyUser, s.handleStartApp)
+	mux.HandleFunc("POST /api/profile/two-step/app/confirm", anyUser, s.handleConfirmApp)
+	mux.HandleFunc("POST /api/profile/two-step/passkey", anyUser, s.handleStartPasskey)
+	mux.HandleFunc("POST /api/profile/two-step/passkey/confirm", anyUser, s.handleConfirmPasskey)
+	mux.HandleFunc("POST /api/profile/two-step/recovery", anyUser, s.handleNewRecoveryCodes)
+	mux.HandleFunc("POST /api/profile/two-step/remove", anyUser, s.handleRemoveStep)
 
 	// --- Profile pictures ---
 	mux.HandleFunc("GET /api/users/{id}/avatar", anyUser, s.handleGetAvatar)
@@ -296,6 +313,7 @@ func (s *Server) Routes() http.Handler {
 		PublicPrefixes: []string{"POST /api/hooks/"},
 		ClusterAuth:    s.clusterAuth,
 		External:       s.accessUser,
+		Seen:           s.sawSession,
 	}
 	return withLogging(withStatic(s.cfg.WebDir, withCORS(s.cfg.PublicHost, withOriginCheck(s.cfg.PublicHost, authMW.Wrap(mux)))))
 }

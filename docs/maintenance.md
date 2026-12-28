@@ -60,7 +60,7 @@ Use `docker compose stop` here, not `serverdash stop`. The second one removes th
 Also keep a copy of `.env`, and of `docker-compose.override.yml` if you have one.
 
 > [!IMPORTANT]
-> A backup holds password hashes and, in `secret.key`, the key that opens saved API keys and passwords. Keep it private. The plugin's copies don't include `secret.key`, so after restoring one on a new server you'll have to enter those keys and passwords again.
+> A backup holds password hashes and, in `secret.key`, the key that opens saved API keys and passwords. Keep it private. The plugin's copies don't include `secret.key`, so after restoring one on a new server you'll have to enter those keys and passwords again, and set up authenticator apps again. Until then, use a passkey or a recovery code.
 
 ## Restore
 

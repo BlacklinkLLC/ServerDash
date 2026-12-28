@@ -40,6 +40,20 @@ sudo docker compose exec serverdash sqlite3 /data/serverdash.db \
   "UPDATE users SET password_hash = '$HASH' WHERE username = 'admin';"
 ```
 
+**I lost my phone and my recovery codes.** Someone who manages users can press **Turn off two-step** next to your name under **Admin → Users**. If you're the only admin, do it with root access to the server:
+
+```sh
+sudo sqlite3 /var/lib/serverdash/serverdash.db "
+  DELETE FROM user_totp WHERE user_id = (SELECT id FROM users WHERE username = 'admin');
+  DELETE FROM passkeys WHERE user_id = (SELECT id FROM users WHERE username = 'admin');"
+```
+
+On a container install, run the same `sqlite3` command through `sudo docker compose exec serverdash`, on `/data/serverdash.db`. Your password works on its own again right away.
+
+**My code is never right.** Codes depend on the time. Check that the clock is right on the server (`timedatectl`) and on your phone. After restoring a backup without `secret.key`, app codes can't be checked at all: use a passkey or a recovery code, then set the app up again.
+
+**My passkey isn't offered.** It only works at the address where you added it, over HTTPS. Open that address, or use another way.
+
 **"too many tries".** After 10 wrong passwords for one account, or 50 in total, your address has to wait up to 15 minutes. To skip the wait, run `sudo serverdash restart`. If this happens to everyone at once, someone may be guessing: look in the audit log, and set [`SERVERDASH_TRUSTED_PROXIES`](configuration.md#behind-a-proxy) if you use a proxy, so ServerDash can tell visitors apart.
 
 **I sign in and get the sign-in page again.** Open the `https://` address, not `http://`. Behind an HTTPS proxy, the browser only keeps the sign-in over HTTPS.

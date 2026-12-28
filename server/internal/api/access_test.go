@@ -51,6 +51,16 @@ var (
 		"PUT /api/profile/avatar",
 		"DELETE /api/profile/avatar",
 		"POST /api/profile/avatar/sign-in",
+		"GET /api/profile/sessions",
+		"DELETE /api/profile/sessions",
+		"DELETE /api/profile/sessions/{id}",
+		"GET /api/profile/two-step",
+		"POST /api/profile/two-step/app",
+		"POST /api/profile/two-step/app/confirm",
+		"POST /api/profile/two-step/passkey",
+		"POST /api/profile/two-step/passkey/confirm",
+		"POST /api/profile/two-step/recovery",
+		"POST /api/profile/two-step/remove",
 	}
 	operatorRoutes = []string{
 		"GET /api/services",

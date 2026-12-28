@@ -87,6 +87,8 @@ type Middleware struct {
 	// External, if set, authenticates requests without a valid session, for
 	// example ones a trusted proxy has already signed in.
 	External func(r *http.Request) (user store.User, ok bool)
+	// Seen, if set, hears about each request that came with a session.
+	Seen func(r *http.Request, token string, last time.Time)
 }
 
 func (m *Middleware) Wrap(next http.Handler) http.Handler {
@@ -115,8 +117,12 @@ func (m *Middleware) Wrap(next http.Handler) http.Handler {
 		var user store.User
 		ok := false
 		if cookie, err := r.Cookie(CookieName); err == nil {
-			user, err = m.Store.UserBySession(r.Context(), cookie.Value)
+			var last time.Time
+			user, last, err = m.Store.SessionUser(r.Context(), cookie.Value)
 			ok = err == nil
+			if ok && m.Seen != nil {
+				m.Seen(r, cookie.Value, last)
+			}
 		}
 		if !ok && m.External != nil {
 			user, ok = m.External(r)

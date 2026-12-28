@@ -34,7 +34,7 @@ When it's done, the installer prints the address, the username (`admin`) and a p
 > [!IMPORTANT]
 > Save that password now. It's shown once and isn't stored anywhere you can read it.
 
-Open the address, usually `http://<your server>:9900`, and sign in. You can change the password under **Admin → Users → Reset password**.
+Open the address, usually `http://<your server>:9900`, and sign in. You can change the password under **Admin → Users → Reset password**, and should turn on [two-step sign-in](access.md#two-step-sign-in) under **Preferences → Security**.
 
 If you chose to finish in your browser, the installer prints a **setup code** instead. Enter it on the first page and create your account there.
 

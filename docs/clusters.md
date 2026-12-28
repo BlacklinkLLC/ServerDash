@@ -46,7 +46,7 @@ You keep your own role: a viewer on the primary is a viewer on every server they
 
 A server behind a home router can report its status without any setup. To manage it too, connect both with a VPN such as WireGuard or Tailscale, and use that address.
 
-**Use HTTPS** unless both are on a network you trust. What they send includes the server's secret and, for replicas, password hashes.
+**Use HTTPS** unless both are on a network you trust. What they send includes the server's secret and, for replicas, password hashes and the keys of authenticator apps.
 
 **Behind Cloudflare Access,** the servers can't get past the sign-in page. [Let the two paths for joining through](https.md#add-cloudflare-access), and give each server an address without Access, such as its VPN address.
 

@@ -71,6 +71,18 @@
 		}
 	}
 
+	async function run(question, fn) {
+		if (!confirm(question)) return;
+		try {
+			await fn();
+			await load();
+		} catch (e) {
+			error = e.message;
+		}
+	}
+	const signOut = (u) => run(`Sign ${u.username} out on every device? They can sign in again with their password.`, () => api.endUserSessions(u.id));
+	const removeTwoStep = (u) => run(`Turn off two-step sign-in for ${u.username}? Only do this if you're sure it's them who asked: their password alone will be enough.`, () => api.removeUserTwoStep(u.id));
+
 	async function removePicture(u) {
 		if (!confirm(`Remove the picture of ${u.username}?`)) return;
 		try {
@@ -136,7 +148,7 @@
 		{#each shown as u (u.id)}
 			<div class="set-row">
 				<Avatar user={u} size={34} />
-				<div class="what">{u.username}{#if u.id === currentUserId}&nbsp;<span class="muted">(you)</span>{/if} <small>Added {new Date(u.createdAt).toLocaleDateString()}</small></div>
+				<div class="what">{u.username}{#if u.id === currentUserId}&nbsp;<span class="muted">(you)</span>{/if}{#if u.twoStep}<span class="badge-pill success two">Two-step</span>{/if} <small>Added {new Date(u.createdAt).toLocaleDateString()}</small></div>
 				<div class="control">
 					{#if u.id === currentUserId || !u.manageable}
 						<span class="muted" title={u.manageable ? undefined : "This account has permissions you don't have"}>{u.roleName}</span>
@@ -147,6 +159,10 @@
 					{/if}
 					{#if u.manageable}
 						<button class="btn subtle" onclick={() => ((resettingFor = u), (resetPassword = ''))}><Icon name="Key" size={13} /> Reset password</button>
+					{/if}
+					{#if u.manageable && u.id !== currentUserId}
+						<button class="btn subtle" onclick={() => signOut(u)}><Icon name="Exit" size={13} /> Sign out</button>
+						{#if u.twoStep}<button class="btn subtle" onclick={() => removeTwoStep(u)}><Icon name="TwoFA" size={13} /> Turn off two-step</button>{/if}
 					{/if}
 					{#if u.manageable && u.avatarUrl && u.id !== currentUserId}
 						<button class="btn subtle" onclick={() => removePicture(u)}><Icon name="Picture" size={13} /> Remove picture</button>
@@ -176,6 +192,9 @@
 <style>
 	.stack .toolbar {
 		margin: 0;
+	}
+	.two {
+		margin-left: 6px;
 	}
 	.reset {
 		background: var(--sur2);

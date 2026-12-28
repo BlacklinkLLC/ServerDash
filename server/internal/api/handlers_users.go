@@ -20,14 +20,20 @@ func (s *Server) handleListUsers(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
+	twoStep, err := s.store.TwoStepUsers(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
 	type listed struct {
 		userDTO
 		Manageable bool `json:"manageable"` // see (*Server).manageable
+		TwoStep    bool `json:"twoStep"`
 	}
 	actor, _ := auth.UserFromContext(r.Context())
 	out := make([]listed, 0, len(users))
 	for _, u := range users {
-		out = append(out, listed{newUserDTO(u, avatars[u.ID]), actor.Permissions.Covers(u.Permissions)})
+		out = append(out, listed{newUserDTO(u, avatars[u.ID]), actor.Permissions.Covers(u.Permissions), twoStep[u.ID]})
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -125,6 +131,12 @@ func (s *Server) handleSetUserPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := s.store.SetUserPassword(r.Context(), id, req.Password); err != nil {
 		writeError(w, statusForStoreErr(err), err)
+		return
+	}
+	// Whoever had the old password may still be signed in with it. That
+	// doesn't go for this browser, if it's their own account.
+	if err := s.store.DeleteSessions(r.Context(), id, sessionToken(r)); err != nil {
+		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})

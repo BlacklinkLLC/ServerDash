@@ -58,7 +58,7 @@ func signedIn(t *testing.T, s *Server, name string, role store.Role) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sess, err := s.store.CreateSession(context.Background(), u.ID)
+	sess, err := s.store.CreateSession(context.Background(), u.ID, store.Device{})
 	if err != nil {
 		t.Fatal(err)
 	}

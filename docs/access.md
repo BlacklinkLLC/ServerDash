@@ -2,7 +2,7 @@
 
 Who can get in, what they can do, and the record of what they did.
 
-**On this page:** [Accounts](#accounts) · [Roles](#roles) · [Permissions](#permissions) · [Single sign-on](#single-sign-on) · [Profile pictures](#profile-pictures) · [Audit log](#audit-log)
+**On this page:** [Accounts](#accounts) · [Two-step sign-in](#two-step-sign-in) · [Signed-in devices](#signed-in-devices) · [Roles](#roles) · [Permissions](#permissions) · [Single sign-on](#single-sign-on) · [Profile pictures](#profile-pictures) · [Audit log](#audit-log)
 
 ## Accounts
 
@@ -10,9 +10,39 @@ Everyone signs in, and nothing but the sign-in page works before that. The first
 
 Add people under **Admin → Users → Add user** with a username (at least 3 characters), a password (at least 8) and a role. There's no invitation email, so tell them the password yourself.
 
-- **Forgotten password:** press **Reset password** next to their name. If no admin can sign in, see [Troubleshooting](troubleshooting.md#signing-in).
-- **Staying signed in:** a session lasts 7 days.
+- **Forgotten password:** press **Reset password** next to their name. That also signs them out everywhere. If no admin can sign in, see [Troubleshooting](troubleshooting.md#signing-in).
+- **Staying signed in:** a session lasts 7 days. See [signed-in devices](#signed-in-devices).
 - **Someone left:** delete their account. They're signed out at once.
+
+## Two-step sign-in
+
+With this on, a stolen password isn't enough to get in. It's off until someone turns it on for themselves, under **Preferences → Security**. Everyone with powerful permissions should.
+
+| Way | What you do when you sign in | Good to know |
+| --- | --- | --- |
+| **Authenticator app** | Type the 6-digit code from your phone | Works at every address. Any app that scans a QR code will do |
+| **Passkey** | Use your fingerprint, face, screen lock or a security key | Can't be tricked by a fake sign-in page. Needs [HTTPS](https.md) and only works at the address where you added it, not at an IP address |
+
+One is enough, but having both is safer. You need your password to add or remove one.
+
+**Recovery codes.** When you turn on your first way, you get 8 codes. Save them: each one lets you in once if you lose your phone or passkey. You can make new ones at any time, which cancels the old ones.
+
+**Someone lost everything?** Whoever manages users can press **Turn off two-step** next to their name under **Admin → Users**. Make sure it's really them asking. If it's the only admin, see [Troubleshooting](troubleshooting.md#signing-in).
+
+**Good to know:**
+
+- It's only for signing in with a password. [Single sign-on](#single-sign-on) relies on the provider, so turn it on there.
+- **Admin → Users** shows who has it on. There's no way yet to make everyone use it.
+- After 10 wrong codes, that account has to wait up to 15 minutes.
+- In a [cluster](clusters.md), replicas ask for it too. Update them first: one on a version from before this feature only asks for the password.
+
+## Signed-in devices
+
+**Preferences → Security** lists the browsers you're signed in on, with when and from which address each was last used. That's accurate to about 5 minutes. **Sign out** ends one, and closes the terminals and logs it has open within seconds.
+
+People who manage users can press **Sign out** next to someone's name to end all of that person's sessions.
+
+With Cloudflare Access, requests are signed in without a session here, so those devices aren't listed. End them in Cloudflare.
 
 ## Roles
 

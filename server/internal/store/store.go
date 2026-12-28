@@ -10,10 +10,13 @@ import (
 	"path/filepath"
 
 	_ "modernc.org/sqlite"
+
+	"serverdash/internal/secrets"
 )
 
 type Store struct {
-	DB *sql.DB
+	DB  *sql.DB
+	box *secrets.Box // nil if there's no key; see SetSecrets
 }
 
 const schema = `
@@ -30,6 +33,29 @@ CREATE TABLE IF NOT EXISTS sessions (
 	user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
 	created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 	expires_at DATETIME NOT NULL
+);
+
+-- Two-step sign-in. The secret is encrypted, and last_step stops a code from
+-- being used twice. Recovery codes are only kept as hashes.
+CREATE TABLE IF NOT EXISTS user_totp (
+	user_id   INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+	secret    TEXT NOT NULL,
+	last_step INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS passkeys (
+	id         TEXT PRIMARY KEY,
+	user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	name       TEXT NOT NULL,
+	public_key BLOB NOT NULL,
+	host       TEXT NOT NULL,
+	sign_count INTEGER NOT NULL DEFAULT 0,
+	created_at INTEGER NOT NULL,
+	last_used  INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS recovery_codes (
+	user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	hash    TEXT NOT NULL,
+	PRIMARY KEY (user_id, hash)
 );
 
 -- Roles made by an admin. permissions is a JSON list.
@@ -266,6 +292,11 @@ var columnMigrations = []struct{ table, column, ddl string }{
 	{"workflows", "options", `ALTER TABLE workflows ADD COLUMN options TEXT NOT NULL DEFAULT ''`},
 	// A role other than the original three; see effectiveRole.
 	{"users", "custom_role", `ALTER TABLE users ADD COLUMN custom_role TEXT NOT NULL DEFAULT ''`},
+	// Where someone is signed in. last_seen is Unix seconds.
+	{"sessions", "last_seen", `ALTER TABLE sessions ADD COLUMN last_seen INTEGER NOT NULL DEFAULT 0`},
+	{"sessions", "ip", `ALTER TABLE sessions ADD COLUMN ip TEXT NOT NULL DEFAULT ''`},
+	{"sessions", "agent", `ALTER TABLE sessions ADD COLUMN agent TEXT NOT NULL DEFAULT ''`},
+	{"sessions", "via", `ALTER TABLE sessions ADD COLUMN via TEXT NOT NULL DEFAULT ''`},
 	// The address of the profile picture at the provider.
 	{"identities", "picture", `ALTER TABLE identities ADD COLUMN picture TEXT NOT NULL DEFAULT ''`},
 }

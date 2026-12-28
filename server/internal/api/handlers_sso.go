@@ -126,9 +126,9 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 		signInPage(w, r, "pending")
 		return
 	}
-	var sess store.Session
+	// No second step here: that's up to the provider.
 	if err == nil {
-		sess, err = s.store.CreateSession(r.Context(), user.ID)
+		err = s.startSession(w, r, user, "sso")
 	}
 	if err != nil {
 		log.Printf("sso: %v", err)
@@ -137,7 +137,6 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	entry.User, entry.Role, entry.Result = user.Username, string(user.Role), store.AuditSuccess
 	setWaitingCookie(w, r, "")
-	auth.SetSessionCookie(w, r, sess)
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 

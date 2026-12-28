@@ -102,7 +102,7 @@ Build [workflows](docs/workflows.md) from blocks: pull, rebuild, check, notify. 
 <td valign="top">
 
 ### 🔐 Control who gets in
-[Roles](docs/access.md#roles) down to single permissions, [single sign-on](docs/access.md#single-sign-on) through OpenID Connect or Cloudflare Access, and an [audit log](docs/access.md#audit-log) that can't be edited in the dashboard.
+[Roles](docs/access.md#roles) down to single permissions, [single sign-on](docs/access.md#single-sign-on) through OpenID Connect or Cloudflare Access, [two-step sign-in](docs/access.md#two-step-sign-in), and an [audit log](docs/access.md#audit-log) that can't be edited in the dashboard.
 
 </td>
 <td valign="top">

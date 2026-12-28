@@ -17,7 +17,7 @@ curl -fsS -c cookies.txt "$URL/api/auth/login" \
 curl -fsS -b cookies.txt "$URL/api/system"
 ```
 
-Make a separate user for it, with a [role](access.md#roles) that only allows what the script needs. Keep `cookies.txt` private: it's as good as the password. When you're done, `POST /api/auth/logout` ends the session.
+Make a separate user for it, with a [role](access.md#roles) that only allows what the script needs. Leave [two-step sign-in](access.md#two-step-sign-in) off for that user: with it on, the answer is `{"twoStep": …}` and there's no session until someone enters a code. Keep `cookies.txt` private: it's as good as the password. When you're done, `POST /api/auth/logout` ends the session.
 
 Behind Cloudflare Access, a script also has to get past Access. It's easiest to run it on the server and use `http://localhost:9900`.
 

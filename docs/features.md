@@ -35,6 +35,7 @@ Everything ServerDash does today.
 
 - [Roles](access.md#roles) with permissions, including your own, and an [audit log](access.md#audit-log)
 - [Single sign-on](access.md#single-sign-on) through OpenID Connect or Cloudflare Access
+- [Two-step sign-in](access.md#two-step-sign-in) with an authenticator app or a passkey, and a list of [signed-in devices](access.md#signed-in-devices) you can sign out
 - [Clusters](clusters.md): manage several servers from one dashboard
 - An admin area with an overview of what needs attention, and server-wide branding, default look and dashboard layout
 - [Per-user preferences](customization.md): everyone picks their own theme (or makes one), accent color, font, spacing, corners, background, refresh speed and widget order, saved to their account

@@ -82,7 +82,7 @@ func TestBrowserProxyIsNotRouted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sess, err := st.CreateSession(t.Context(), user.ID)
+	sess, err := st.CreateSession(t.Context(), user.ID, store.Device{})
 	if err != nil {
 		t.Fatal(err)
 	}

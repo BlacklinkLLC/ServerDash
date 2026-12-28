@@ -76,6 +76,7 @@ func main() {
 	srv = api.New(cfg, dockerClient, db, kubeClient, runner, sampler, agent, pluginManager)
 	srv.SetHistory(recorder)
 	go srv.PruneAuditLog(cfg.AuditDays)
+	go srv.PruneSessions(24 * time.Hour)
 	trusted, err := api.ParseTrustedProxies(cfg.TrustedProxies)
 	if err != nil {
 		log.Printf("serverdash: ignoring SERVERDASH_TRUSTED_PROXIES: %v", err)
@@ -87,8 +88,9 @@ func main() {
 	srv.SetTrustedProxies(trusted)
 	box, err := secrets.Open(filepath.Join(cfg.DataDir, "secret.key"))
 	if err != nil {
-		log.Printf("serverdash: email alerts and saved sign-in secrets are unavailable: %v", err)
+		log.Printf("serverdash: email alerts, saved sign-in secrets and authenticator apps are unavailable: %v", err)
 	} else {
+		db.SetSecrets(box)
 		alertManager := alerts.NewManager(db, box, sampler, dockerClient)
 		alertManager.Start(context.Background())
 		srv.SetAlerts(alertManager)

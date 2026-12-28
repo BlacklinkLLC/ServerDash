@@ -69,13 +69,11 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sess, err := s.store.CreateSession(r.Context(), user.ID)
-	if err != nil {
+	if err := s.startSession(w, r, user, "password"); err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
 	auditOf(r).User, auditOf(r).Role = user.Username, string(user.Role)
-	auth.SetSessionCookie(w, r, sess)
 	writeJSON(w, http.StatusCreated, s.userResponse(r.Context(), user))
 }
 
@@ -117,12 +115,19 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	s.guesses.right(address)
 	entry.User, entry.Role = user.Username, string(user.Role)
 
-	sess, err := s.store.CreateSession(r.Context(), user.ID)
+	twoStep, err := s.store.TwoStep(r.Context(), user.ID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-	auth.SetSessionCookie(w, r, sess)
+	if twoStep.On() {
+		s.askSecondStep(w, r, user, twoStep)
+		return
+	}
+	if err := s.startSession(w, r, user, "password"); err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
 	writeJSON(w, http.StatusOK, s.userResponse(r.Context(), user))
 }
 

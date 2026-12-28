@@ -39,10 +39,10 @@ Ideas for later. None of this is built yet unless it says so.
 - Remote backup destinations and backup encryption
 
 ## Security
-- Blacklink Auth integration and 2FA
-- API keys, session management, automatic session expiration, and login history
+- Blacklink Auth integration
+- Requiring two-step sign-in for everyone (each person can already turn it on)
+- API keys
 - IP allow/deny lists and secrets management
-- Confirmation prompts for destructive actions
 
 ## Monitoring and alerts
 - Alerts for service down, high temperature, SSL certificate expiry, and failed deployments

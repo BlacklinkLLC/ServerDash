@@ -3,6 +3,7 @@
 	import Announcement from './Announcement.svelte';
 	import BrandLogo from './BrandLogo.svelte';
 	import HelpLink from './HelpLink.svelte';
+	import TwoStepForm from './TwoStepForm.svelte';
 	import WaitingPage from './WaitingPage.svelte';
 	import Icon from './Icon.svelte';
 
@@ -14,6 +15,7 @@
 	let submitting = $state(false);
 	let providers = $state({});
 	let loaded = $state(false);
+	let need = $state.raw(null); // the second step, once the password was right
 	let waiting = $state(false); // signed in elsewhere, but not approved here
 
 	const ssoMessages = {
@@ -41,8 +43,10 @@
 		submitting = true;
 		error = null;
 		try {
-			const user = await api.login(username, password);
-			onready?.(user);
+			const answer = await api.login(username, password);
+			password = '';
+			if (answer.twoStep) need = answer.twoStep;
+			else onready?.(answer);
 		} catch (e) {
 			error = e.message;
 		} finally {
@@ -59,35 +63,41 @@
 	<div class="wrap" class:picture={branding?.signInImageUrl} style:--picture={branding?.signInImageUrl && `url("${branding.signInImageUrl}")`}>
 		<Announcement {branding} />
 		<div class="center">
-			<form class="auth-card" onsubmit={submit}>
+			<div class="auth-card">
 				<div class="brand">
 					<BrandLogo {branding} size={Math.max(28, (branding?.logoHeight ?? 22) * 1.5)} />
 					<h1>{branding?.appName ?? 'ServerDash'}</h1>
 				</div>
-				<p class="subtitle">{branding?.loginMessage || 'Sign in to continue.'}</p>
+				{#if need}
+					<TwoStepForm {need} {onready} onback={(why) => ((need = null), (error = why ?? null))} />
+				{:else}
+					<form onsubmit={submit}>
+						<p class="subtitle">{branding?.loginMessage || 'Sign in to continue.'}</p>
 
-				{#if error}
-					<p class="error">{error}</p>
-				{/if}
+						{#if error}
+							<p class="error">{error}</p>
+						{/if}
 
-				<label>
-					Username
-					<input bind:value={username} autocomplete="username" required autofocus />
-				</label>
-				<label>
-					Password
-					<input type="password" bind:value={password} autocomplete="current-password" required />
-				</label>
+						<label>
+							Username
+							<input bind:value={username} autocomplete="username" required autofocus />
+						</label>
+						<label>
+							Password
+							<input type="password" bind:value={password} autocomplete="current-password" required />
+						</label>
 
-				<button class="btn primary" type="submit" disabled={submitting}><Icon name="Unlock" size={13} /> {submitting ? 'Signing in…' : 'Sign in'}</button>
-				{#if providers.oidc}
-					<a class="btn subtle sso" href="/api/auth/oidc/login"><Icon name="Passkey" size={13} /> Sign in with {providers.oidc}</a>
-				{/if}
-				{#if providers.pending && !providers.pending.approved}
-					<button class="link" type="button" onclick={() => (waiting = true)}>Back to waiting for approval</button>
+						<button class="btn primary" type="submit" disabled={submitting}><Icon name="Unlock" size={13} /> {submitting ? 'Signing in…' : 'Sign in'}</button>
+						{#if providers.oidc}
+							<a class="btn subtle sso" href="/api/auth/oidc/login"><Icon name="Passkey" size={13} /> Sign in with {providers.oidc}</a>
+						{/if}
+						{#if providers.pending && !providers.pending.approved}
+							<button class="link" type="button" onclick={() => (waiting = true)}>Back to waiting for approval</button>
+						{/if}
+					</form>
 				{/if}
 				<HelpLink {branding} />
-			</form>
+			</div>
 		</div>
 		<footer>{branding?.footerText || `${branding?.appName ?? 'ServerDash'} · ©${new Date().getFullYear()}`}</footer>
 	</div>
@@ -121,6 +131,11 @@
 		padding: 0 16px 20px;
 		color: var(--muted);
 		font-size: 11px;
+	}
+	form {
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
 	}
 	.auth-card {
 		width: min(340px, 100%);

@@ -57,6 +57,14 @@ func (s *Server) watchAccess(w http.ResponseWriter, r *http.Request, user store.
 	if r.Header.Get("Upgrade") == "" || user.ID <= 0 {
 		return w, func() {}
 	}
+	// Signing a device out closes its terminals too. Someone signed in by
+	// Cloudflare Access has no session to watch.
+	look := func(ctx context.Context) (store.User, error) { return s.store.UserByID(ctx, user.ID) }
+	if token := sessionToken(r); token != "" {
+		if u, err := s.store.UserBySession(r.Context(), token); err == nil && u.ID == user.ID {
+			look = func(ctx context.Context) (store.User, error) { return s.store.UserBySession(ctx, token) }
+		}
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	return &watchedWriter{ResponseWriter: w, opened: func(c net.Conn) {
 		go func() {
@@ -68,7 +76,7 @@ func (s *Server) watchAccess(w http.ResponseWriter, r *http.Request, user store.
 					return
 				case <-t.C:
 				}
-				now, err := s.store.UserByID(ctx, user.ID)
+				now, err := look(ctx)
 				if errors.Is(err, store.ErrNotFound) || err == nil && need != anyUser && !now.Can(need) {
 					_ = c.Close()
 					return

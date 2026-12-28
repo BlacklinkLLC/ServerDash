@@ -64,9 +64,22 @@ export const api = {
 	setupStatus: () => request('/api/setup/status'),
 	setup: (username, password, setupCode) => post('/api/setup', { username, password, setupCode }),
 	login: (username, password) => post('/api/auth/login', { username, password }),
+	secondStep: (answer) => post('/api/auth/two-step', answer),
 	logout: () => post('/api/auth/logout'),
 	me: () => request('/api/auth/me'),
 	authProviders: () => request('/api/auth/providers'),
+
+	// --- Your own sign-in ---
+	sessions: () => request('/api/profile/sessions'),
+	endSession: (id) => del(`/api/profile/sessions/${id}`),
+	endOtherSessions: () => del('/api/profile/sessions'),
+	twoStep: () => request('/api/profile/two-step'),
+	startApp: (password) => post('/api/profile/two-step/app', { password }),
+	confirmApp: (code) => post('/api/profile/two-step/app/confirm', { code }),
+	startPasskey: (password) => post('/api/profile/two-step/passkey', { password }),
+	confirmPasskey: (name, passkey) => post('/api/profile/two-step/passkey/confirm', { name, passkey }),
+	newRecoveryCodes: (password) => post('/api/profile/two-step/recovery', { password }),
+	removeStep: (password, remove) => post('/api/profile/two-step/remove', { password, remove }),
 
 	// --- Single sign-on (admin) ---
 	sso: () => request('/api/sso'),
@@ -94,6 +107,8 @@ export const api = {
 	createUser: (username, password, role) => post('/api/users', { username, password, role }),
 	setUserRole: (id, role) => put(`/api/users/${id}/role`, { role }),
 	setUserPassword: (id, password) => put(`/api/users/${id}/password`, { password }),
+	endUserSessions: (id) => del(`/api/users/${id}/sessions`),
+	removeUserTwoStep: (id) => del(`/api/users/${id}/two-step`),
 	deleteUser: (id) => del(`/api/users/${id}`),
 
 	// --- System / runtime ---

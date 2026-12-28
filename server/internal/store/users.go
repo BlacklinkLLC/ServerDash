@@ -2,9 +2,7 @@ package store
 
 import (
 	"context"
-	"crypto/rand"
 	"database/sql"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"time"
@@ -86,14 +84,22 @@ func (s *Store) VerifyPassword(ctx context.Context, username, password string) (
 	return s.withPermissions(ctx, u)
 }
 
+// HasPassword reports whether someone can sign in with one. People who came
+// through single sign-on can't until an admin gives them one.
+func (s *Store) HasPassword(ctx context.Context, id int64) (ok bool, err error) {
+	err = s.DB.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE id = ? AND password_hash <> '!')`, id).Scan(&ok)
+	return ok, err
+}
+
 // UserByID returns one user, or ErrNotFound.
 func (s *Store) UserByID(ctx context.Context, id int64) (User, error) {
 	return s.scanUser(ctx, s.DB.QueryRowContext(ctx, `SELECT u.id, u.username, `+effectiveRole+`, u.created_at FROM users u WHERE u.id = ?`, id))
 }
 
-func (s *Store) scanUser(ctx context.Context, row *sql.Row) (User, error) {
+// scanUser reads a user, and any columns after it into extra.
+func (s *Store) scanUser(ctx context.Context, row *sql.Row, extra ...any) (User, error) {
 	var u User
-	err := row.Scan(&u.ID, &u.Username, &u.Role, &u.CreatedAt)
+	err := row.Scan(append([]any{&u.ID, &u.Username, &u.Role, &u.CreatedAt}, extra...)...)
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, ErrNotFound
 	} else if err != nil {
@@ -196,60 +202,4 @@ func checkRowsAffected(res sql.Result) error {
 		return ErrNotFound
 	}
 	return nil
-}
-
-// --- Sessions ---
-
-type Session struct {
-	Token     string
-	UserID    int64
-	ExpiresAt time.Time
-}
-
-const sessionTTL = 7 * 24 * time.Hour
-
-func newToken() (string, error) {
-	b := make([]byte, 32)
-	if _, err := rand.Read(b); err != nil {
-		return "", err
-	}
-	return base64.RawURLEncoding.EncodeToString(b), nil
-}
-
-func (s *Store) CreateSession(ctx context.Context, userID int64) (Session, error) {
-	token, err := newToken()
-	if err != nil {
-		return Session{}, err
-	}
-	sess := Session{Token: token, UserID: userID, ExpiresAt: time.Now().Add(sessionTTL)}
-	_, err = s.DB.ExecContext(ctx,
-		`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)`,
-		sess.Token, sess.UserID, sess.ExpiresAt)
-	if err != nil {
-		return Session{}, err
-	}
-	return sess, nil
-}
-
-// UserBySession resolves a session token to its user, treating an expired
-// or unknown token as "not found" rather than a distinct error, since
-// callers only care whether the caller is authenticated.
-func (s *Store) UserBySession(ctx context.Context, token string) (User, error) {
-	return s.scanUser(ctx, s.DB.QueryRowContext(ctx, `
-		SELECT u.id, u.username, `+effectiveRole+`, u.created_at
-		FROM sessions s JOIN users u ON u.id = s.user_id
-		WHERE s.token = ? AND s.expires_at > CURRENT_TIMESTAMP
-	`, token))
-}
-
-func (s *Store) DeleteSession(ctx context.Context, token string) error {
-	_, err := s.DB.ExecContext(ctx, `DELETE FROM sessions WHERE token = ?`, token)
-	return err
-}
-
-// DeleteExpiredSessions is run periodically to keep the table from growing
-// without bound.
-func (s *Store) DeleteExpiredSessions(ctx context.Context) error {
-	_, err := s.DB.ExecContext(ctx, `DELETE FROM sessions WHERE expires_at <= CURRENT_TIMESTAMP`)
-	return err
 }

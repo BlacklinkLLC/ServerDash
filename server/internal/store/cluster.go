@@ -135,6 +135,8 @@ type ReplicatedUser struct {
 	// Identities are the user's single sign-on links. nil (as opposed to
 	// empty) means the primary is too old to send them.
 	Identities []ReplicatedIdentity `json:"identities"`
+	// TwoStep is nil from a primary too old to send it.
+	TwoStep *ReplicatedTwoStep `json:"twoStep"`
 }
 
 type ReplicatedIdentity struct {
@@ -144,24 +146,32 @@ type ReplicatedIdentity struct {
 }
 
 func (s *Store) ExportUsers(ctx context.Context) ([]ReplicatedUser, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT username, password_hash, role, custom_role FROM users ORDER BY username`)
+	rows, err := s.DB.QueryContext(ctx, `SELECT id, username, password_hash, role, custom_role FROM users ORDER BY username`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	out := []ReplicatedUser{}
+	var ids []int64
 	for rows.Next() {
 		var u ReplicatedUser
-		if err := rows.Scan(&u.Username, &u.PasswordHash, &u.Role, &u.CustomRole); err != nil {
+		var id int64
+		if err := rows.Scan(&id, &u.Username, &u.PasswordHash, &u.Role, &u.CustomRole); err != nil {
 			return nil, err
 		}
 		u.Identities = []ReplicatedIdentity{}
 		out = append(out, u)
+		ids = append(ids, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 	rows.Close() // the pool has one connection, and the next query needs it
+	for i := range out {
+		if out[i].TwoStep, err = s.exportTwoStep(ctx, User{ID: ids[i], Username: out[i].Username}); err != nil {
+			return nil, err
+		}
+	}
 	links, err := s.DB.QueryContext(ctx, `
 		SELECT u.username, i.issuer, i.subject, i.email FROM identities i JOIN users u ON u.id = i.user_id ORDER BY i.id
 	`)
@@ -220,6 +230,13 @@ func (s *Store) ReplaceUsers(ctx context.Context, users []ReplicatedUser, roles 
 	}
 	if err := replaceIdentities(ctx, tx, users); err != nil {
 		return err
+	}
+	for _, u := range users {
+		if u.TwoStep != nil && keep[u.Username] {
+			if err := s.replaceTwoStep(ctx, tx, u.Username, u.TwoStep); err != nil {
+				return err
+			}
+		}
 	}
 	rows, err := tx.QueryContext(ctx, `SELECT username FROM users`)
 	if err != nil {
